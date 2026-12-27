@@ -43,6 +43,26 @@ const obstacles=[
 ];
 function blocked(x,z,r=.36){if(Math.abs(x)>28-r||Math.abs(z)>28-r)return true;for(const o of obstacles){let dx=Math.max(Math.abs(x-o.x)-o.w/2,0),dz=Math.max(Math.abs(z-o.z)-o.d/2,0);if(dx*dx+dz*dz<r*r)return true}return false}
 function slide(a,dx,dz,r=.4){const free=(x,z)=>!blocked(x,z,r)&&Math.hypot(x,z)>1.65+r;if(free(a.x+dx,a.z))a.x+=dx;if(free(a.x,a.z+dz))a.z+=dz}
+// First contact along a horizontal segment, including the arena edge and reactor.
+// Expand walls by the moving object's clearance so even a short corner crossing counts.
+function travelFraction(from,to,radius){
+ const x=from.x,z=from.z,dx=to.x-x,dz=to.z-z,edge=28-radius;
+ let limit=1;
+ if(dx)limit=Math.min(limit,(Math.sign(dx)*edge-x)/dx);
+ if(dz)limit=Math.min(limit,(Math.sign(dz)*edge-z)/dz);
+ for(const o of obstacles){
+  const w=o.w/2+radius,h=o.d/2+radius;
+  if(!dx&&Math.abs(o.x-x)>w || !dz&&Math.abs(o.z-z)>h)continue;
+  const tx=dx?(o.x-x)/dx:0,tz=dz?(o.z-z)/dz:0;
+  const sx=dx?w/Math.abs(dx):Infinity,sz=dz?h/Math.abs(dz):Infinity;
+  const enter=Math.max(0,tx-sx,tz-sz),exit=Math.min(tx+sx,tz+sz);
+  if(enter<=exit)limit=Math.min(limit,enter);
+ }
+ const lengthSq=dx*dx+dz*dz,dot=x*dx+z*dz;
+ const discriminant=dot*dot-lengthSq*(x*x+z*z-(1.65+radius)**2);
+ if(dot<0&&discriminant>0)limit=Math.min(limit,(-dot-Math.sqrt(discriminant))/lengthSq);
+ return Math.max(0,limit);
+}
 function clearPath(a,b){let n=Math.max(1,Math.ceil(dist(a,b)/.65));for(let i=1;i<n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,.06))return false;return true}
 let uid=0;function makeRun(mode='mission',oi=0,mi=0){let op=operators[oi]||operators[0];return {mode,op,mod:modules[mi]||modules[0],x:0,z:5,y:0,vy:0,vx:0,vz:0,face:Math.PI,yaw:0,pitch:0,hp:op.hp,maxhp:op.hp,core:100,energy:100,maxenergy:op.id==='nomad'?125:100,wave:1,quota:0,spawned:0,cleared:0,kills:0,credits:0,time:0,phase:'combat',delay:.4,fire:0,boost:0,boostWait:0,power:0,speed:1,regen:1,enemies:[],bolts:[],cells:[],fx:[],hurt:0,notice:'',result:null}}
 function beginWave(r){r.phase='combat';r.quota=5+Math.min(17,r.wave*2);r.spawned=0;r.cleared=0;r.delay=.35;r.notice='ВОЛНА '+r.wave}
@@ -52,9 +72,41 @@ function effect(r,x,z,y,color,type='spark'){r.fx.push({id:++uid,x,z,y,color,type
 function usePulse(r){if(r.fire>0||r.energy<r.mod.cost||r.phase!=='combat')return false;let near=r.enemies.filter(e=>dist(r,e)<15&&clearPath(r,e)).sort((a,b)=>dist(r,a)-dist(r,b))[0];if(!near)return false;let dx=near.x-r.x,dz=near.z-r.z,d=Math.hypot(dx,dz)||1;r.face=Math.atan2(dx,dz);r.fire=r.mod.rate;r.energy-=r.mod.cost;r.bolts.push({id:++uid,x:r.x,z:r.z,y:1.35+r.y,dx:dx/d,dz:dz/d,life:.85,color:r.mod.color});effect(r,r.x,r.z,1.3+r.y,r.mod.color,'ring');return true}
 function damageEnemy(r,e,power){if(e.hp<=0)return;e.hp-=power;e.hit=.16;if(r.mod.id==='frost')e.slow=1.5;if(e.hp<=0){r.cleared++;r.kills++;r.credits+=variants[e.kind].value;effect(r,e.x,e.z,.9,'#b7e7c8','ring');r.cells.push({id:++uid,x:e.x,z:e.z,life:20,value:e.kind==='boss'?4:1});}}
 function stepBolts(r,dt){for(const b of r.bolts){b.life-=dt;if(b.life<=0)continue;let n=Math.max(1,Math.ceil(dt*19/.35)),step=dt*19/n;for(let i=0;i<n;i++){b.x+=b.dx*step;b.z+=b.dz*step;if(blocked(b.x,b.z,.04)){b.life=0;break}let e=r.enemies.find(a=>a.hp>0&&dist(a,b)<variants[a.kind].scale*.62);if(e){damageEnemy(r,e,r.mod.power+r.power);effect(r,b.x,b.z,.85,b.color);if(r.mod.id==='nova'){for(const other of r.enemies)if(other!==e&&other.hp>0&&dist(other,e)<2.0)damageEnemy(r,other,1+r.power*.3)}b.life=0;break}}}r.bolts=r.bolts.filter(b=>b.life>0);r.enemies=r.enemies.filter(e=>e.hp>0)}
-function stepEnemy(r,e,dt){let v=variants[e.kind],dPlayer=dist(r,e),dCore=Math.hypot(e.x,e.z),target=dPlayer<5? r:{x:0,z:0},d=dist(e,target);e.slow=Math.max(0,e.slow-dt);e.hit=Math.max(0,e.hit-dt);if(target===r&&d<1.05*v.scale){r.hp-=dt*(e.kind==='boss'?16:6);r.hurt=.15;return}if(target!==r&&dCore<2.1+v.scale*.3){r.core-=dt*(e.kind==='boss'?11:e.kind==='heavy'?4:2.4);return}let angle=Math.atan2(target.x-e.x,target.z-e.z),speed=v.speed*(e.slow>0?.48:1)*(1+Math.min(.5,(r.wave-1)*.025)),moved=false;
- for(const off of [0,.62,-.62,1.25,-1.25,2.1,-2.1]){let a=angle+off,dx=Math.sin(a)*speed*dt,dz=Math.cos(a)*speed*dt;if(!blocked(e.x+dx,e.z+dz,v.scale*.36)){let sepX=0,sepZ=0;for(const other of r.enemies){if(other===e)continue;let k=dist(e,other),gap=.68*(v.scale+variants[other.kind].scale)/2;if(k>0.01&&k<gap){sepX+=(e.x-other.x)/k*(gap-k)*dt*2;sepZ+=(e.z-other.z)/k*(gap-k)*dt*2}}slide(e,dx+sepX,dz+sepZ,v.scale*.36);e.face=a;e.walk+=dt*speed*3;moved=true;break}}
- if(!moved)e.walk+=dt;
+function stepEnemy(r,e,dt){
+ const v=variants[e.kind],radius=v.scale*.36,dPlayer=dist(r,e);
+ const chase=dPlayer<5&&travelFraction(e,r,radius)===1;
+ e.slow=Math.max(0,e.slow-dt);e.hit=Math.max(0,e.hit-dt);
+ if(chase&&dPlayer<1.05*v.scale){r.hp-=dt*(e.kind==='boss'?16:6);r.hurt=.15;return}
+ if(!chase&&Math.hypot(e.x,e.z)<2.1+v.scale*.3){
+  r.core-=dt*(e.kind==='boss'?11:e.kind==='heavy'?4:2.4);return
+ }
+ const angle=chase?Math.atan2(r.x-e.x,r.z-e.z):Math.atan2(-e.x,-e.z);
+ const speed=v.speed*(e.slow>0?.48:1)*(1+Math.min(.5,(r.wave-1)*.025));
+ // Keep the same side during a detour, even when a few direct steps become possible.
+ e.detour=Math.max(0,(e.detour||0)-dt);
+ for(const off of [0,.62,1.25,1.57,2.1,2.65,Math.PI]){
+  const a=angle+off*(e.side||1),dx=Math.sin(a)*speed*dt,dz=Math.cos(a)*speed*dt;
+  if(blocked(e.x+dx,e.z+dz,radius)){
+   if(off===0){
+    if(!e.detour){
+     const wall=obstacles.find(o=>Math.abs(e.x+dx-o.x)<o.w/2+radius&&Math.abs(e.z+dz-o.z)<o.d/2+radius);
+     e.side=wall&&dz*(wall.x-e.x)-dx*(wall.z-e.z)>0?-1:1;
+    }
+    e.detour=.6;
+   }
+   continue;
+  }
+  let sepX=0,sepZ=0;
+  for(const other of r.enemies){
+   if(other===e)continue;
+   const k=dist(e,other),gap=.68*(v.scale+variants[other.kind].scale)/2;
+   if(k>.01&&k<gap){
+    sepX+=(e.x-other.x)/k*(gap-k)*dt*2;
+    sepZ+=(e.z-other.z)/k*(gap-k)*dt*2;
+   }
+  }
+  slide(e,dx+sepX,dz+sepZ,radius);e.face=a;e.walk+=dt*speed*3;return;
+ }
 }
 function applyPerk(r,id){if(r.phase!=='upgrade'||!perks.some(p=>p.id===id))return false;if(id==='power')r.power++;if(id==='repair'){r.hp=Math.min(r.maxhp,r.hp+30);r.core=Math.min(100,r.core+30)}if(id==='speed')r.speed*=1.12;if(id==='regen')r.regen*=1.3;if(id==='shield'){r.maxhp+=20;r.hp+=20}r.wave++;beginWave(r);return true}
 function step(r,dt,input,random=Math.random){if(r.phase!=='combat')return;dt=clamp(dt,0,.08);r.time+=dt;r.fire=Math.max(0,r.fire-dt);r.boost=Math.max(0,r.boost-dt);r.boostWait=Math.max(0,r.boostWait-dt);r.hurt=Math.max(0,r.hurt-dt);r.energy=Math.min(r.maxenergy,r.energy+dt*19*r.regen);let x=input.x||0,z=input.z||0,len=Math.hypot(x,z);if(len>1){x/=len;z/=len}let dx=x*Math.cos(r.yaw)+z*Math.sin(r.yaw),dz=-x*Math.sin(r.yaw)+z*Math.cos(r.yaw);
@@ -163,7 +215,15 @@ function makeEngine(THREE){
    syncMap(boltMeshes,r.bolts,b=>{let g=new THREE.Group();mesh(g,'sphere',0,0,0,.13,.13,.13,mat(b.color,.05,.25,true));mesh(g,'sphere',0,0,-.15,.055,.055,.25,mat(b.color,0,.4,true));return g},(o,b)=>{o.position.set(b.x,b.y,b.z);o.rotation.y=Math.atan2(b.dx,b.dz)});
    syncMap(fxMeshes,r.fx,f=>{let g=new THREE.Group();let ring=mesh(g,'ring',0,0,0,.6,.6,.6,mat(f.color,0,.5,true));ring.rotation.x=Math.PI/2;for(let i=0;i<4;i++){let a=i*TAU/4;mesh(g,'sphere',Math.sin(a)*.3,.09,Math.cos(a)*.3,.06,.06,.06,mat(f.color,0,.6,true))}return g},(o,f)=>{let a=1-f.life/f.max;o.position.set(f.x,f.y,f.z);o.scale.setScalar(.25+a*1.7);o.rotation.y=t*2});
    coreRing.rotation.z=t*.65;ring2.scale.setScalar(2.5+Math.sin(t*2)*.08);coreLight.intensity=1.5+2*r.core/100;
-   let cx=Math.sin(r.yaw),cz=Math.cos(r.yaw),distance=6.9;for(let probe=1;probe<distance;probe+=.45){if(blocked(r.x+cx*probe,r.z+cz*probe,.22)){distance=Math.max(1.05,probe-.35);break}}desired.set(r.x+cx*distance,4.2+r.y+r.pitch*1.7,r.z+cz*distance);target.set(r.x,1.2+r.y,r.z);if(!camReady){camera.position.copy(desired);camReady=true}else camera.position.lerp(desired,1-Math.exp(-Math.max(.001,dt)*10));camera.lookAt(target)
+   target.set(r.x,1.2+r.y,r.z);
+   desired.set(r.x+Math.sin(r.yaw)*6.9,4.2+r.y+r.pitch*1.7,r.z+Math.cos(r.yaw)*6.9);
+   if(!camReady){camera.position.copy(desired);camReady=true}
+   else camera.position.lerp(desired,1-Math.exp(-Math.max(.001,dt)*10));
+   // Clamp after smoothing. Retract immediately and ease back out when the view clears.
+   const fraction=travelFraction(r,camera.position,.22);
+   camera.position.x=r.x+(camera.position.x-r.x)*fraction;
+   camera.position.z=r.z+(camera.position.z-r.z)*fraction;
+   camera.lookAt(target)
   }renderer.render(scene,camera)
  }
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('boot').textContent='WebGL отключён. Перезагрузи страницу.';$('boot').classList.add('error')});
