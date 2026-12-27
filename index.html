@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111a20"><title>SECTOR ZERO • REBORN 0.4</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111a20"><title>SECTOR ZERO • REBORN 0.4.1</title>
 <style>
 :root{color-scheme:dark;--ink:#eef3ec;--muted:#a3b2b3;--accent:#f1c47b;--cyan:#85e0d9;--line:#75919b45;--panel:#0d1921ed;font:600 14px system-ui,-apple-system,BlinkMacSystemFont,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#101b25;color:var(--ink)}body{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}button,a{font:inherit;color:inherit}button{border:1px solid var(--line);border-radius:8px;background:#1a2934;color:var(--ink);padding:11px 15px;cursor:pointer;touch-action:manipulation;min-height:40px}button:active{transform:scale(.97)}button:focus-visible,a:focus-visible{outline:2px solid var(--cyan)}button:disabled{opacity:.45;cursor:default}.primary{background:linear-gradient(115deg,#ffd998,#e9a94f);color:#182128;font-weight:900;border-color:#f6cb83}.secondary{background:#172630dc}.hidden{display:none!important}.muted{color:var(--muted);font-size:12px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:2.4px;color:var(--cyan);text-transform:uppercase}.accent{color:var(--accent)}.num{font-variant-numeric:tabular-nums}a{color:var(--cyan)}
@@ -8,6 +8,7 @@
 @media(max-height:500px) and (orientation:landscape){.homecopy{top:14%;max-height:81%;width:47%}.homecopy h1{font-size:clamp(32px,6.6vw,57px);margin:7px 0}.homecopy p{font-size:11px;line-height:1.35;margin-bottom:8px}.nav{gap:4px;max-width:235px}.nav button,.nav .primary{min-height:32px;padding:6px 10px;font-size:12px}.version{display:none}.top{top:8px}.screen{top:48px;bottom:10px}.screenhead h2{font-size:19px}.panel{padding:10px}.mode h3{font-size:22px}.mode p{font-size:11px}.list{padding:6px}.list button{min-height:30px;padding:5px;margin-bottom:4px;font-size:11px}.swatch{width:25px;height:25px}.detail h3{font-size:17px}.detail p{font-size:11px}.stickArea{width:100px;height:100px}.actions #pulse{width:66px;height:66px}.actions button{width:48px;height:48px}.mapbox canvas{width:66px;height:66px}.meterbox{padding:5px}.bar{margin:4px 0}.dialog{padding:13px}.dialog h2{font-size:21px}}
 @media(orientation:portrait){.homecopy{top:16%;width:88%;max-height:71%}.homecopy h1{font-size:clamp(50px,16vw,90px)}.homecopy p{max-width:235px}.heroLabel{bottom:8%;right:5%}.screen{inset:64px 10px 16px}.modegrid,.statsgrid{grid-template-columns:1fr}.columns{grid-template-columns:1fr 1fr;grid-template-rows:minmax(125px,1fr) minmax(140px,1fr)}.detail{grid-column:1/3;grid-row:2}.previewNote{grid-column:2;grid-row:1}.mission{min-width:120px;max-width:46%;padding:6px}.mission b{font-size:15px}.mapbox canvas{width:58px;height:58px}.stickArea{left:10px;bottom:65px;width:94px;height:94px}.actions{right:10px;bottom:65px;gap:5px}.actions button{width:46px;height:46px}.actions #pulse{width:58px;height:58px}.upgradegrid{grid-template-columns:1fr}.upgradegrid button{min-height:58px}.hint{top:35%;max-width:70%}.version{bottom:35px;font-size:9px}.brand{font-size:14px}.wallet{font-size:10px}}
 #hud{-webkit-touch-callout:none}
+#boot.error{z-index:12}
 #hud:not(.hidden)~#boot:not(.error){display:none}
 @media (orientation:landscape) and (min-width:641px){
  .meterbox{
@@ -28,7 +29,7 @@
 </style></head>
 <body><div id="world"></div><div id="vignette"></div>
 <div id="menu"><header class="top"><div class="brand">SECTOR<i> // </i>ZERO</div><div class="wallet">РАНГ <b id="rank">1</b> &nbsp;·&nbsp; <b id="credits">0</b> CR</div></header>
-<main id="home"><div class="homecopy"><div class="eyebrow">НОВЫЙ ЦИКЛ / REBORN</div><h1>SECTOR<br><span class="accent">ZERO.</span></h1><p>Мёртвый город. Последний реактор. Собери энергию, удержи станцию и выбери, кем станет твой оператор.</p><div class="nav"><button class="primary" data-page="play">ВЫЙТИ В СЕКТОР <span>↗</span></button><button data-page="gear">АРСЕНАЛ И ОПЕРАТОРЫ <span>›</span></button><button data-page="profile">ЛИЧНОЕ ДЕЛО <span>›</span></button><button data-page="settings">НАСТРОЙКИ <span>›</span></button></div></div><div class="heroLabel"><div class="eyebrow">ОПЕРАТОР / В ГОТОВНОСТИ</div><b id="heroName">VANGUARD</b><div class="muted">СЕКТОР 12 · СТАНЦИЯ</div></div><div class="version">REBORN 0.4 · THREE.JS · SOLO</div></main><section id="sub" class="screen hidden"></section></div>
+<main id="home"><div class="homecopy"><div class="eyebrow">НОВЫЙ ЦИКЛ / REBORN</div><h1>SECTOR<br><span class="accent">ZERO.</span></h1><p>Мёртвый город. Последний реактор. Собери энергию, удержи станцию и выбери, кем станет твой оператор.</p><div class="nav"><button class="primary" data-page="play">ВЫЙТИ В СЕКТОР <span>↗</span></button><button data-page="gear">АРСЕНАЛ И ОПЕРАТОРЫ <span>›</span></button><button data-page="profile">ЛИЧНОЕ ДЕЛО <span>›</span></button><button data-page="settings">НАСТРОЙКИ <span>›</span></button></div></div><div class="heroLabel"><div class="eyebrow">ОПЕРАТОР / В ГОТОВНОСТИ</div><b id="heroName">VANGUARD</b><div class="muted">СЕКТОР 12 · СТАНЦИЯ</div></div><div class="version">REBORN 0.4.1 · THREE.JS · SOLO</div></main><section id="sub" class="screen hidden"></section></div>
 <div id="hud" class="hidden"><div id="look"></div><div class="hudtop"><div class="hleft"><button id="pause">Ⅱ ПАУЗА</button><span id="clock" class="num">00:00</span></div><div class="mission"><small id="phase">ЗАЩИТА СТАНЦИИ</small><b id="wave">ВОЛНА 1</b><small id="goal">0 / 6</small></div><div class="mapbox"><b id="salvage" class="num">0 CR</b><canvas id="minimap" width="100" height="100"></canvas></div></div><div class="aimdot"></div><div id="hint" class="hint">Собирай светящиеся энергоячейки.</div><div id="joystick" class="stickArea"><div id="knob"></div></div><div class="actions"><button id="jump">ПРЫЖОК</button><button id="pulse">ИМПУЛЬС</button><button id="boost">РЫВОК</button></div><div class="meterbox"><div class="meterhead"><span>КОСТЮМ</span><span id="hp">100</span></div><div class="bar"><i id="hpbar"></i></div><div class="meterhead"><span>РЕАКТОР</span><span id="corehp">100</span></div><div class="bar core"><i id="corebar"></i></div><div class="meterhead"><span>ЭНЕРГИЯ</span><span id="energy">100</span></div><div class="bar energy"><i id="energybar"></i></div></div></div>
 <div id="flash"></div><div id="toast" class="hidden"></div><div id="overlay" class="hidden"></div><div id="boot" class="boot">Загрузка 3D…</div>
 <noscript><p style="position:absolute;z-index:20;background:#111;padding:15px">Для игры нужен JavaScript. Открой сайт в Safari.</p></noscript>
@@ -137,6 +138,7 @@ function step(r,dt,input,random=Math.random){if(r.phase!=='combat')return;dt=cla
  if(r.hp<=0||r.core<=0){r.phase='done';r.result=false;return}if(r.spawned>=r.quota&&!r.enemies.length){if(r.mode==='mission'&&r.wave>=5){r.phase='done';r.result=true}else{r.phase='upgrade';r.bolts=[];r.notice='ВОЛНА ОЧИЩЕНА'}}
 }
 function selfTest(){let r=makeRun();beginWave(r);if(r.quota!==7)throw Error('quota');let before=r.z;for(let i=0;i<20;i++)step(r,.03,{z:1},()=>.5);if(r.z<=before)throw Error('movement');r.enemies=[{id:++uid,x:r.x,z:r.z+3,kind:'walker',hp:2,maxhp:2,slow:0,hit:0}];r.fire=0;if(!usePulse(r))throw Error('pulse');for(let i=0;i<12;i++)stepBolts(r,.025);if(r.enemies.length||r.kills!==1)throw Error('projectile');r.phase='upgrade';if(!applyPerk(r,'power')||r.wave!==2||r.power!==1)throw Error('upgrade');r.core=0;step(r,.01,{},()=>.5);if(r.phase!=='done')throw Error('result');return true}
+let contextLost=false,restoreTimer;
 let engine=null, T=null, page='home',tab='operator',selection=0,run=null,status='menu',input={x:0,z:0,fire:false,jump:false,boost:false},keys={},joyId=null,lookId=null,dragX=0,dragY=0,orbit=0,toastUntil=0,uiTime=0,last=0,finished=false,audio=null;
 function beep(freq=450,dur=.1){if(!profile.sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});let o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(80,freq*.6),audio.currentTime+dur);g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch(_){}}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');toastUntil=performance.now()+2100}
@@ -156,14 +158,14 @@ let pendingPulse=false;
 function resetInput(){
  pulsePointers.clear();pendingPulse=false;
  input={x:0,z:0,fire:false,jump:false,boost:false};keys={};joyId=lookId=null;$('knob').style.transform='none';$('pulse').classList.remove('active')}
-function start(mode){if(!engine){dialog('3D ЕЩЁ НЕ ЗАГРУЖЕН','<p>Нужен WebGL и интернет для загрузки движка. Если загрузка не удалась, открой страницу в Safari.</p><p><a href="./legacy-03.html">Предыдущая версия игры</a></p>',[['close','НАЗАД',true]]);return}run=makeRun(mode,profile.operator,profile.module);run.energy=run.maxenergy;beginWave(run);finished=false;status='game';resetInput();closeDialog();$('menu').classList.add('hidden');$('hud').classList.remove('hidden');engine.reset(run);uiTime=0;updateHUD();toast('СТАНЦИЯ АКТИВНА');beep(540,.2)}
+function start(mode){if(contextLost)return;if(!engine){dialog('3D ЕЩЁ НЕ ЗАГРУЖЕН','<p>Нужен WebGL и интернет для загрузки движка. Если загрузка не удалась, открой страницу в Safari.</p><p><a href="./legacy-03.html">Предыдущая версия игры</a></p>',[['close','НАЗАД',true]]);return}run=makeRun(mode,profile.operator,profile.module);run.energy=run.maxenergy;beginWave(run);finished=false;status='game';resetInput();closeDialog();$('menu').classList.add('hidden');$('hud').classList.remove('hidden');engine.reset(run);uiTime=0;updateHUD();toast('СТАНЦИЯ АКТИВНА');beep(540,.2)}
 function pause(){if(status!=='game')return;status='pause';resetInput();dialog('ПАУЗА','<p>Операция приостановлена.</p>',[['resume','ПРОДОЛЖИТЬ',true],['finish','ЗАВЕРШИТЬ',false]])}
 function home(){status='menu';run=null;resetInput();closeDialog();$('menu').classList.remove('hidden');$('hud').classList.add('hidden');$('flash').style.opacity=0;if(engine)engine.reset(null);go('home')}
 function finish(win=false){if(!run||finished)return;finished=true;status='result';resetInput();let reward=run.credits+(win?60:0),xp=run.kills*5+Math.floor(run.time/8)+(win?100:0);profile.xp+=xp;profile.credits+=reward;profile.games++;profile.best=Math.max(profile.best,run.wave);profile.history.unshift({win,wave:run.wave,kills:run.kills,time:Math.floor(run.time)});profile.history=profile.history.slice(0,40);persist();dialog(win?'ЭВАКУАЦИЯ УСПЕШНА':'ОПЕРАЦИЯ ЗАВЕРШЕНА','<p>Волна '+run.wave+' · очищено '+run.kills+'<br>+'+reward+' CR · +'+xp+' XP</p>',[['retry','ЕЩЁ РАЗ',true],['home','В АНГАР',false]]);beep(win?680:200,.35)}
 function upgrades(){status='upgrade';resetInput();let opts=[...perks].sort(()=>Math.random()-.5).slice(0,3);dialog('ВОЛНА '+run.wave+' ОЧИЩЕНА','<p>Выбери одно улучшение до следующей волны.</p><div class="upgradegrid">'+opts.map(p=>'<button data-perk="'+p.id+'"><b>'+p.name+'</b><small>'+p.desc+'</small></button>').join('')+'</div>',[])}
 function updateHUD(){if(!run)return;let r=run;$('wave').textContent='ВОЛНА '+r.wave;$('goal').textContent=r.cleared+' / '+r.quota+' ОЧИЩЕНО';$('phase').textContent=r.mode==='mission'?'ЗАЩИТА СТАНЦИИ / 5 ВОЛН':'БЕСКОНЕЧНАЯ ЗАЩИТА';$('clock').textContent=String(Math.floor(r.time/60)).padStart(2,'0')+':'+String(Math.floor(r.time%60)).padStart(2,'0');$('salvage').textContent=r.credits+' CR';$('hp').textContent=Math.ceil(r.hp)+' / '+r.maxhp;$('corehp').textContent=Math.ceil(r.core);$('energy').textContent=Math.ceil(r.energy);$('hpbar').style.width=100*r.hp/r.maxhp+'%';$('corebar').style.width=r.core+'%';$('energybar').style.width=100*r.energy/r.maxenergy+'%';$('flash').style.opacity=r.hurt>0?.8:0;$('hint').classList.toggle('hidden',r.time>9);
  let c=$('minimap').getContext('2d');if(!c)return;c.fillStyle='#10212a';c.fillRect(0,0,100,100);let px=x=>50+x*1.65,pz=z=>50-z*1.65;c.fillStyle='#3b525a';for(const o of obstacles)c.fillRect(px(o.x-o.w/2),pz(o.z+o.d/2),o.w*1.65,o.d*1.65);c.fillStyle='#e7c47d';c.beginPath();c.arc(50,50,5,0,TAU);c.fill();c.fillStyle='#9bd3a1';for(const e of r.enemies)c.fillRect(px(e.x)-1,pz(e.z)-1,3,3);c.fillStyle='#ffe2a1';for(const a of r.cells)c.fillRect(px(a.x),pz(a.z),2,2);c.fillStyle='#c9f8ff';c.beginPath();c.arc(px(r.x),pz(r.z),3,0,TAU);c.fill()}
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let d=b.dataset;try{if(d.page){go(d.page);beep()}else if(d.start)start(d.start);else if(d.tab){tab=d.tab;selection=tab==='operator'?profile.operator:profile.module;renderMenu()}else if(d.select!==undefined){selection=Number(d.select);renderMenu()}else if(d.equip){if(tab==='operator')profile.operator=selection;else profile.module=selection;persist();renderMenu();toast('ЭКИПИРОВКА ОБНОВЛЕНА')}else if(d.quality){profile.quality=profile.quality==='low'?'auto':profile.quality==='auto'?'ultra':'low';persist();if(engine)engine.quality();renderMenu()}else if(d.sound){profile.sound=!profile.sound;persist();renderMenu()}else if(d.perk&&run&&applyPerk(run,d.perk)){status='game';closeDialog();updateHUD();toast('ВОЛНА '+run.wave)}else if(d.action){if(d.action==='resume'){status='game';closeDialog()}if(d.action==='finish')finish(false);if(d.action==='retry')start(run.mode);if(d.action==='home')home();if(d.action==='close')closeDialog()}else if(b.id==='pause')pause()}catch(err){console.error(err);toast('Ошибка: '+err.message)}});
+document.addEventListener('click',e=>{if(contextLost)return;let b=e.target.closest('button');if(!b||b.disabled)return;let d=b.dataset;try{if(d.page){go(d.page);beep()}else if(d.start)start(d.start);else if(d.tab){tab=d.tab;selection=tab==='operator'?profile.operator:profile.module;renderMenu()}else if(d.select!==undefined){selection=Number(d.select);renderMenu()}else if(d.equip){if(tab==='operator')profile.operator=selection;else profile.module=selection;persist();renderMenu();toast('ЭКИПИРОВКА ОБНОВЛЕНА')}else if(d.quality){profile.quality=profile.quality==='low'?'auto':profile.quality==='auto'?'ultra':'low';persist();if(engine)engine.quality();renderMenu()}else if(d.sound){profile.sound=!profile.sound;persist();renderMenu()}else if(d.perk&&run&&applyPerk(run,d.perk)){status='game';closeDialog();updateHUD();toast('ВОЛНА '+run.wave)}else if(d.action){if(d.action==='resume'){status='game';closeDialog()}if(d.action==='finish')finish(false);if(d.action==='retry')start(run.mode);if(d.action==='home')home();if(d.action==='close')closeDialog()}else if(b.id==='pause')pause()}catch(err){console.error(err);toast('Ошибка: '+err.message)}});
 function capture(el,id){try{el.setPointerCapture(id)}catch(_){}}
 function stick(e){let el=$('joystick'),b=el.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,m=Math.hypot(x,y),max=b.width*.32;input.x=x/Math.max(max,m);input.z=y/Math.max(max,m);$('knob').style.transform='translate('+input.x*max+'px,'+input.z*max+'px)'}
 $('joystick').addEventListener('pointerdown',e=>{if(status!=='game'||joyId!==null)return;e.preventDefault();joyId=e.pointerId;capture($('joystick'),joyId);stick(e)});$('joystick').addEventListener('pointermove',e=>{if(e.pointerId===joyId)stick(e)});
@@ -194,7 +196,39 @@ for(const action of ['jump','boost']){
 window.addEventListener('blur',pause);
 window.addEventListener('orientationchange',resetInput);
 let previewDrag=null;document.addEventListener('pointerdown',e=>{if(status==='menu'&&!e.target.closest('button,.panel,.top')&&(page==='gear'||page==='home'))previewDrag={id:e.pointerId,x:e.clientX}});document.addEventListener('pointermove',e=>{if(previewDrag&&e.pointerId===previewDrag.id){orbit+=(e.clientX-previewDrag.x)*.012;previewDrag.x=e.clientX}});document.addEventListener('pointerup',()=>previewDrag=null);document.addEventListener('pointercancel',()=>previewDrag=null);
-window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;if(e.code==='Escape'){if(status==='game')pause();else if(status==='pause'){status='game';closeDialog()}}if(e.code==='Space')input.jump=true;if(e.code.startsWith('Shift'))input.boost=true});window.addEventListener('keyup',e=>keys[e.code]=false);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+window.addEventListener('keydown',e=>{
+ if(contextLost)return;
+ if(e.code==='Escape'&&!e.repeat){
+  if(status==='game')pause();
+  else if(status==='pause'){status='game';closeDialog()}
+  return;
+ }
+ if(status!=='game')return;
+ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+ if(e.repeat)return;
+ keys[e.code]=true;
+ if(e.code==='Space')input.jump=true;
+ if(e.code.startsWith('Shift'))input.boost=true;
+});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+function showReady(){
+ $('boot').textContent='REBORN 0.4.1 · 3D ГОТОВ';
+ $('boot').classList.remove('error');
+}
+function setContextLost(lost){
+ contextLost=lost;
+ for(const id of ['menu','hud','overlay'])$(id).toggleAttribute('inert',lost);
+ clearTimeout(restoreTimer);
+ last=0;
+ if(!lost){showReady();return}
+ pause();resetInput();
+ $('boot').textContent='Восстанавливаем 3D… Игра приостановлена.';
+ $('boot').classList.add('error');
+ restoreTimer=setTimeout(()=>{
+  $('boot').textContent='WebGL недоступен. Если изображение не вернётся, перезагрузите страницу. Текущий заход будет потерян.';
+ },12000);
+}
 function makeEngine(THREE){
  const V=THREE.Vector3;const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.domElement.setAttribute('aria-label','3D scene');$('world').replaceChildren(renderer.domElement);
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(54,1,.08,150);scene.background=new THREE.Color('#a1b7bb');scene.fog=new THREE.FogExp2('#9aadb1',.018);
@@ -245,7 +279,7 @@ function makeEngine(THREE){
  function reset(r){removeAll(enemyMeshes);removeAll(cellMeshes);removeAll(boltMeshes);removeAll(fxMeshes);if(hero)dynamic.remove(hero);if(drone)dynamic.remove(drone);hero=drone=null;heroKey=droneKey='';if(r){camera.position.set(r.x+5,4.5,r.z+7);camera.lookAt(r.x,1.2,r.z)}}
  function syncMap(m,items,create,update){const active=new Set();for(const item of items){active.add(item.id);let o=m.get(item.id);if(!o){o=create(item);m.set(item.id,o);dynamic.add(o)}update(o,item)}for(const [id,o] of m)if(!active.has(id)){dynamic.remove(o);m.delete(id)}}
  function quality(){let q=profile.quality;renderer.setPixelRatio(q==='low'?Math.min(devicePixelRatio||1,.9):q==='ultra'?Math.min(devicePixelRatio||1,2):Math.min(devicePixelRatio||1,1.35));renderer.shadowMap.enabled=q!=='low';sun.shadow.mapSize.set(q==='ultra'?2048:1024,q==='ultra'?2048:1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}resize()}
- function resize(){let w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+ function resize(){if(contextLost)return;let w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
  window.addEventListener('resize',resize);quality();
  const desired=new V(),target=new V();let camReady=false;
  function render(r,t,dt){
@@ -271,10 +305,55 @@ function makeEngine(THREE){
    camera.lookAt(target)
   }renderer.render(scene,camera)
  }
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('boot').textContent='WebGL отключён. Перезагрузи страницу.';$('boot').classList.add('error')});
+ renderer.domElement.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();
+  setContextLost(true);
+ });
+ // Three.js restores its GL state first. Reapply our settings and redraw the same run.
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  try{
+   contextLost=false;
+   quality();
+   render(status==='menu'?null:run,performance.now()/1000,0);
+   updateHUD();
+   setContextLost(false);
+  }catch(err){
+   console.error(err);
+   setContextLost(true);
+  }
+ });
  return {reset,quality,render,renderer}
 }
-function frame(now){requestAnimationFrame(frame);let dt=last?Math.min(.06,(now-last)/1000):.016;last=now;try{if(status==='game'&&run){let oldFire=run.fire;step(run,dt,{x:input.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),z:input.z+(keys.KeyS?1:0)-(keys.KeyW?1:0),fire:pendingPulse||input.fire||keys.KeyF,jump:input.jump,boost:input.boost});pendingPulse=input.jump=input.boost=false;if(run.fire>oldFire)beep(run.mod.id==='nova'?260:520,.075);if(run.notice){toast(run.notice);run.notice=''}if(run.phase==='upgrade')upgrades();if(run.phase==='done')finish(run.result);uiTime+=dt;if(uiTime>.10){uiTime=0;updateHUD()}}if(engine)engine.render(status==='menu'?null:run,now/1000,dt);if(toastUntil&&now>toastUntil){$('toast').classList.add('hidden');toastUntil=0}}catch(e){console.error(e);if(status==='game')pause();$('boot').textContent='Ошибка 3D: '+e.message;$('boot').classList.add('error');engine=null}}
-async function boot(){persist();requestAnimationFrame(frame);let ok=false;try{ok=selfTest()}catch(e){$('boot').textContent='Ошибка логики: '+e.message;return}const sources=['https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js','https://unpkg.com/three@0.160.1/build/three.module.js'];let err;for(const url of sources){try{T=await import(url);engine=makeEngine(T);break}catch(e){err=e;console.warn('3D loader',e)}}if(engine){$('boot').textContent='REBORN 0.4 · 3D ГОТОВ';$('boot').classList.remove('error')}else{$('boot').textContent='Не удалось загрузить 3D. Safari / WebGL / интернет. Предыдущая версия в настройках.';$('boot').classList.add('error')}}
+function frame(now){
+ requestAnimationFrame(frame);
+ if(contextLost)return;
+ const dt=last?Math.min(.06,(now-last)/1000):.016;
+ last=now;
+ try{
+  if(status==='game'&&run){
+   const oldFire=run.fire;
+   step(run,dt,{
+    x:input.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),
+    z:input.z+(keys.KeyS?1:0)-(keys.KeyW?1:0),
+    fire:pendingPulse||input.fire||keys.KeyF,jump:input.jump,boost:input.boost
+   });
+   pendingPulse=input.jump=input.boost=false;
+   if(run.fire>oldFire)beep(run.mod.id==='nova'?260:520,.075);
+   if(run.notice){toast(run.notice);run.notice=''}
+   if(run.phase==='upgrade')upgrades();
+   if(run.phase==='done')finish(run.result);
+   uiTime+=dt;
+   if(uiTime>.10){uiTime=0;updateHUD()}
+  }
+  if(engine)engine.render(status==='menu'?null:run,now/1000,dt);
+  if(toastUntil&&now>toastUntil){$('toast').classList.add('hidden');toastUntil=0}
+ }catch(e){
+  if(engine&&engine.renderer.getContext().isContextLost()){setContextLost(true);return}
+  console.error(e);pause();
+  $('boot').textContent='Ошибка 3D: '+e.message;
+  $('boot').classList.add('error');engine=null;
+ }
+}
+async function boot(){persist();requestAnimationFrame(frame);let ok=false;try{ok=selfTest()}catch(e){$('boot').textContent='Ошибка логики: '+e.message;return}const sources=['https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js','https://unpkg.com/three@0.160.1/build/three.module.js'];let err;for(const url of sources){try{T=await import(url);engine=makeEngine(T);break}catch(e){err=e;console.warn('3D loader',e)}}if(engine){showReady()}else{$('boot').textContent='Не удалось загрузить 3D. Safari / WebGL / интернет. Предыдущая версия в настройках.';$('boot').classList.add('error')}}
 boot();
 </script></body></html>

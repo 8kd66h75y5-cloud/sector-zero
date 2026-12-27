@@ -180,5 +180,97 @@ class Hotfix(unittest.TestCase):
         self.assertEqual(self.ev("[status,input.fire]"), ["pause",False])
 
 
+    def lose_context(self):
+        self.ev("""() => {
+            const canvas=engine.renderer.domElement;
+            window.loss=engine.renderer.getContext().getExtension('WEBGL_lose_context');
+            return new Promise(resolve=>{
+                canvas.addEventListener('webglcontextlost',()=>resolve(true),{once:true});
+                loss.loseContext();
+            });
+        }""")
+
+    def restore_context(self):
+        self.ev("loss.restoreContext()")
+        self.page.wait_for_function(
+            "() => !engine.renderer.getContext().isContextLost()", polling=50, timeout=5000
+        )
+        self.ev("tick(400)")
+
+    def test_loss_freezes_play_and_input(self):
+        self.ev("tick(100)")
+        before = self.ev("run.time")
+        self.lose_context()
+        try:
+            self.page.keyboard.press("Escape")
+            self.ev("tick(200)")
+            self.assertEqual(self.ev("[status,run.time,input.fire]"), ["pause",before,False])
+        finally:
+            self.restore_context()
+
+    def test_gl_recovery_repeat(self):
+        self.ev("run.hp=73;run.credits=12;tick(100)")
+        for _ in range(2):
+            self.lose_context()
+            self.restore_context()
+            self.assertFalse(self.ev("$('boot').classList.contains('error')"))
+            self.assertEqual(self.ev("[status,run.hp,run.credits]"), ["pause",73,12])
+            self.assertGreater(self.ev("engine.renderer.info.render.calls"), 0)
+            self.ev("""() => {
+                document.querySelector('[data-action=resume]').click();
+                tick(500);
+            }""")
+            self.assertEqual(self.ev("status"), "game")
+
+    def test_loss_during_upgrade(self):
+        self.ev("() => {run.phase='upgrade';upgrades()}")
+        options = self.ev("$('overlay').textContent")
+        self.lose_context()
+        try:
+            self.ev("document.querySelector('[data-perk]').click()")
+            self.assertEqual(self.ev("status"), "upgrade")
+        finally:
+            self.restore_context()
+        self.assertEqual(self.ev("$('overlay').textContent"), options)
+        self.ev("document.querySelector('[data-perk]').click()")
+        self.assertEqual(self.ev("[status,run.wave]"), ["game",2])
+
+    def test_menu_recovery(self):
+        self.ev("() => {home();go('play')}")
+        self.lose_context()
+        try:
+            self.ev("document.querySelector('[data-start=mission]').click()")
+            self.assertEqual(self.ev("status"), "menu")
+        finally:
+            self.restore_context()
+        self.ev("document.querySelector('[data-start=mission]').click()")
+        self.assertEqual(self.ev("status"), "game")
+
+    def test_mission_rewards_and_retry(self):
+        games = self.ev("profile.games")
+        self.ev("""() => {
+            run.wave=5;beginWave(run);run.spawned=run.quota;
+            tick(100);tick(120);
+        }""")
+        self.assertEqual(self.ev("[status,run.result,profile.games]"), ["result",True,games+1])
+        self.assertEqual(self.ev("JSON.parse(localStorage['sector-zero-reborn']).games"), games+1)
+        self.ev("document.querySelector('[data-action=retry]').click()")
+        self.assertEqual(self.ev("[status,run.wave,run.mode]"), ["game",1,"mission"])
+
+    def test_endless_upgrade_and_defeat(self):
+        self.ev("""() => {
+            start('endless');run.wave=5;beginWave(run);run.spawned=run.quota;tick(100);
+        }""")
+        self.assertEqual(self.ev("status"), "upgrade")
+        self.ev("""() => {
+            document.querySelector('[data-perk]').click();run.core=0;tick(200);
+        }""")
+        self.assertEqual(self.ev("[run.wave,status,run.result]"), [6,"result",False])
+
+    def test_release_label(self):
+        self.assertIn("0.4.1", self.page.title())
+        self.assertIn("0.4.1", self.ev("$('boot').textContent"))
+
+
 if __name__ == "__main__":
     unittest.main()
