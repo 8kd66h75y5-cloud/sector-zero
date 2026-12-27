@@ -33,7 +33,7 @@ const variants={walker:{hp:4,speed:1.65,scale:1,color:'#82988a',value:3},runner:
 const perks=[{id:'power',name:'Сверхзаряд',desc:'+1 к силе импульса'},{id:'repair',name:'Ремонт',desc:'Восстановить 30 единиц реактора и костюма'},{id:'speed',name:'Лёгкий привод',desc:'+12% к скорости движения'},{id:'regen',name:'Конденсатор',desc:'+30% к восстановлению энергии'},{id:'shield',name:'Защитный слой',desc:'+20 к максимальной прочности костюма'}];
 let profile={xp:0,credits:0,best:0,games:0,history:[],operator:0,module:0,quality:'auto',sound:true};
 try{Object.assign(profile,JSON.parse(localStorage.getItem('sector-zero-reborn')||'{}'))}catch(_){}
-if(!Array.isArray(profile.history))profile.history=[];for(const k of ['xp','credits','best','games'])if(!Number.isFinite(profile[k]))profile[k]=0;
+if(!Array.isArray(profile.history))profile.history=[];profile.history=profile.history.filter(v=>v&&typeof v==='object');for(const k of ['xp','credits','best','games'])if(!Number.isFinite(profile[k]))profile[k]=0;
 profile.operator=clamp(Number(profile.operator)||0,0,operators.length-1)|0;profile.module=clamp(Number(profile.module)||0,0,modules.length-1)|0;
 function persist(){try{localStorage.setItem('sector-zero-reborn',JSON.stringify(profile))}catch(_){} $('rank').textContent=1+Math.floor(profile.xp/100);$('credits').textContent=profile.credits;$('heroName').textContent=operators[profile.operator].name}
 const obstacles=[
@@ -42,7 +42,7 @@ const obstacles=[
  {x:-9,z:5,w:2.1,d:2.1},{x:8,z:-6,w:2.1,d:2.1}
 ];
 function blocked(x,z,r=.36){if(Math.abs(x)>28-r||Math.abs(z)>28-r)return true;for(const o of obstacles){let dx=Math.max(Math.abs(x-o.x)-o.w/2,0),dz=Math.max(Math.abs(z-o.z)-o.d/2,0);if(dx*dx+dz*dz<r*r)return true}return false}
-function slide(a,dx,dz,r=.4){if(!blocked(a.x+dx,a.z,r))a.x+=dx;if(!blocked(a.x,a.z+dz,r))a.z+=dz}
+function slide(a,dx,dz,r=.4){const free=(x,z)=>!blocked(x,z,r)&&Math.hypot(x,z)>1.65+r;if(free(a.x+dx,a.z))a.x+=dx;if(free(a.x,a.z+dz))a.z+=dz}
 function clearPath(a,b){let n=Math.max(1,Math.ceil(dist(a,b)/.65));for(let i=1;i<n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,.06))return false;return true}
 let uid=0;function makeRun(mode='mission',oi=0,mi=0){let op=operators[oi]||operators[0];return {mode,op,mod:modules[mi]||modules[0],x:0,z:5,y:0,vy:0,vx:0,vz:0,face:Math.PI,yaw:0,pitch:0,hp:op.hp,maxhp:op.hp,core:100,energy:100,maxenergy:op.id==='nomad'?125:100,wave:1,quota:0,spawned:0,cleared:0,kills:0,credits:0,time:0,phase:'combat',delay:.4,fire:0,boost:0,boostWait:0,power:0,speed:1,regen:1,enemies:[],bolts:[],cells:[],fx:[],hurt:0,notice:'',result:null}}
 function beginWave(r){r.phase='combat';r.quota=5+Math.min(17,r.wave*2);r.spawned=0;r.cleared=0;r.delay=.35;r.notice='ВОЛНА '+r.wave}
@@ -154,7 +154,7 @@ function makeEngine(THREE){
  function render(r,t,dt){
   const game=!!r;yard.visible=game;hangar.visible=!game;dynamic.visible=game;scene.background.set(game?'#a8b9b8':'#182833');scene.fog.color.set(game?'#a5b8b8':'#20313c');scene.fog.density=game?.020:.022;hemi.intensity=game?2.05:1.6;sun.intensity=game?3.1:2.1;
   if(!game){let oi=page==='gear'&&tab==='operator'?selection:profile.operator,mi=page==='gear'&&tab==='module'?selection:profile.module,op=operators[oi]||operators[0],mod=modules[mi]||modules[0],showMod=page==='gear'&&tab==='module';if(menuKey!==op.id){if(menuHero)hangar.remove(menuHero);menuHero=actor(op.color);hangar.add(menuHero);menuKey=op.id}if(menuModKey!==mod.id){if(menuModule)hangar.remove(menuModule);menuModule=moduleModel(mod.id,mod.color);hangar.add(menuModule);menuModKey=mod.id}
-   menuHero.visible=!showMod;menuModule.visible=true;menuHero.position.set(0,.23,0);animateActor(menuHero,t,0,Math.PI+orbit+Math.sin(t*.35)*.12);menuHero.position.y=.23+Math.sin(t*1.7)*.014;menuModule.position.set(showMod?0:.86,showMod?1.4:1.75+Math.sin(t*2)*.07,showMod?0:.15);menuModule.scale.setScalar(showMod?1.85:.67);menuModule.rotation.y=orbit+t*.38;
+   menuHero.visible=!showMod;menuModule.visible=true;menuHero.position.set(0,.23,0);animateActor(menuHero,t,0,(page==='home'?.30:0)+orbit+Math.sin(t*.35)*.12);menuHero.position.y=.23+Math.sin(t*1.7)*.014;menuModule.position.set(showMod?0:.86,showMod?1.4:1.75+Math.sin(t*2)*.07,showMod?0:.15);menuModule.scale.setScalar(showMod?1.85:.67);menuModule.rotation.y=orbit+t*.38;
    if(page==='home'){camera.position.set(3.0,2.45,5.9);camera.lookAt(-1.35,1.5,0)}else{camera.position.set(0,2.15,5.5);camera.lookAt(0,1.3,0)}camReady=false;
   }else{
    if(heroKey!==r.op.id){if(hero)dynamic.remove(hero);hero=actor(r.op.color);dynamic.add(hero);heroKey=r.op.id}if(droneKey!==r.mod.id){if(drone)dynamic.remove(drone);drone=moduleModel(r.mod.id,r.mod.color);dynamic.add(drone);droneKey=r.mod.id}hero.position.set(r.x,r.y,r.z);animateActor(hero,t,Math.min(1,Math.hypot(r.vx,r.vz)/3),r.face);drone.position.set(r.x+Math.cos(r.face)*.86,1.53+r.y+Math.sin(t*3)*.10,r.z-Math.sin(r.face)*.86);drone.scale.setScalar(.58);drone.rotation.y=t*1.3;
@@ -163,7 +163,7 @@ function makeEngine(THREE){
    syncMap(boltMeshes,r.bolts,b=>{let g=new THREE.Group();mesh(g,'sphere',0,0,0,.13,.13,.13,mat(b.color,.05,.25,true));mesh(g,'sphere',0,0,-.15,.055,.055,.25,mat(b.color,0,.4,true));return g},(o,b)=>{o.position.set(b.x,b.y,b.z);o.rotation.y=Math.atan2(b.dx,b.dz)});
    syncMap(fxMeshes,r.fx,f=>{let g=new THREE.Group();let ring=mesh(g,'ring',0,0,0,.6,.6,.6,mat(f.color,0,.5,true));ring.rotation.x=Math.PI/2;for(let i=0;i<4;i++){let a=i*TAU/4;mesh(g,'sphere',Math.sin(a)*.3,.09,Math.cos(a)*.3,.06,.06,.06,mat(f.color,0,.6,true))}return g},(o,f)=>{let a=1-f.life/f.max;o.position.set(f.x,f.y,f.z);o.scale.setScalar(.25+a*1.7);o.rotation.y=t*2});
    coreRing.rotation.z=t*.65;ring2.scale.setScalar(2.5+Math.sin(t*2)*.08);coreLight.intensity=1.5+2*r.core/100;
-   let cx=Math.sin(r.yaw),cz=Math.cos(r.yaw),distance=6.9;while(distance>2.2&&blocked(r.x+cx*distance,r.z+cz*distance,.25))distance-=.55;desired.set(r.x+cx*distance,4.2+r.y+r.pitch*1.7,r.z+cz*distance);target.set(r.x,1.2+r.y,r.z);if(!camReady){camera.position.copy(desired);camReady=true}else camera.position.lerp(desired,1-Math.exp(-Math.max(.001,dt)*10));camera.lookAt(target)
+   let cx=Math.sin(r.yaw),cz=Math.cos(r.yaw),distance=6.9;for(let probe=1;probe<distance;probe+=.45){if(blocked(r.x+cx*probe,r.z+cz*probe,.22)){distance=Math.max(1.05,probe-.35);break}}desired.set(r.x+cx*distance,4.2+r.y+r.pitch*1.7,r.z+cz*distance);target.set(r.x,1.2+r.y,r.z);if(!camReady){camera.position.copy(desired);camReady=true}else camera.position.lerp(desired,1-Math.exp(-Math.max(.001,dt)*10));camera.lookAt(target)
   }renderer.render(scene,camera)
  }
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();$('boot').textContent='WebGL отключён. Перезагрузи страницу.';$('boot').classList.add('error')});
