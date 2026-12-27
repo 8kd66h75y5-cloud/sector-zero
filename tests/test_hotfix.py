@@ -108,5 +108,77 @@ class Hotfix(unittest.TestCase):
         self.assertIsNone(failure)
 
 
+    def test_pulse_multiple_pointers(self):
+        self.ev("""() => {
+            window.sendPulse=(type,id)=>$('pulse').dispatchEvent(new PointerEvent(type,{pointerId:id}));
+            sendPulse('pointerdown',1);sendPulse('pointerdown',2);
+            sendPulse('pointerup',2);sendPulse('lostpointercapture',2);
+        }""")
+        self.assertTrue(self.ev("input.fire && $('pulse').classList.contains('active')"))
+        self.ev("sendPulse('pointercancel',1)")
+        self.assertFalse(self.ev("input.fire || $('pulse').classList.contains('active')"))
+
+    def test_tap_between_frames(self):
+        self.ev("run.enemies=[{id:12,kind:'walker',x:0,z:10,hp:4,walk:0,offset:0,slow:0,hit:0}]")
+        self.page.touchscreen.tap(730, 330)
+        self.ev("tick(100)")
+        self.assertEqual(self.ev("[run.bolts.length,run.energy,input.fire]"), [1, 92, False])
+
+    def test_simultaneous_move_look_fire_and_cancel(self):
+        cdp = self.page.context.new_cdp_session(self.page)
+        try:
+            def touch(event, points):
+                cdp.send("Input.dispatchTouchEvent", {
+                    "type": event,
+                    "touchPoints": [dict(x=x,y=y,id=i) for i,(x,y) in enumerate(points)],
+                })
+            fingers = [(88,316), (550,200), (730,330)]
+            for count in range(1,4):
+                touch("touchStart", fingers[:count])
+            touch("touchMove", [(95,316), (510,205), (730,330)])
+            self.assertTrue(self.ev("input.x>0 && run.yaw>0 && input.fire"))
+            touch("touchCancel", [])
+            self.assertTrue(self.ev("!input.x && !input.fire && joyId===null && lookId===null"))
+        finally:
+            cdp.detach()
+
+    def test_hud_bounds(self):
+        for w,h in [(844,390),(667,375),(568,320),(390,844),(375,667),(320,568)]:
+            with self.subTest(w=w,h=h):
+                self.page.set_viewport_size({"width":w,"height":h})
+                problems = self.ev("""() => {
+                    const m=document.querySelector('.meterbox').getBoundingClientRect();
+                    const issues=[];
+                    for(const id of ['joystick','pulse','jump','boost','pause']){
+                        const b=$(id).getBoundingClientRect();
+                        if(b.left<m.right&&b.right>m.left&&b.top<m.bottom&&b.bottom>m.top)
+                            issues.push(id+' overlaps meters');
+                        if(b.width<44||b.height<44||b.left<0||b.right>innerWidth||b.bottom>innerHeight)
+                            issues.push(id+' size');
+                        if(!$(id).contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))
+                            issues.push(id+' inaccessible');
+                    }
+                    if(m.bottom>innerHeight||m.left<0||m.right>innerWidth)issues.push('meters');
+                    return issues;
+                }""")
+                self.assertEqual(problems, [])
+
+    def test_hud_wave_and_boot(self):
+        self.assertFalse(self.page.locator("#boot").is_visible())
+        self.ev("""() => {
+            run.phase='upgrade';upgrades();
+            document.querySelector('[data-perk]').click();
+        }""")
+        self.assertEqual(self.ev("[$('wave').textContent,$('goal').textContent]"),
+                         ["ВОЛНА 2", "0 / 9 ОЧИЩЕНО"])
+
+    def test_blur_pauses_and_releases(self):
+        self.ev("""() => {
+            $('pulse').dispatchEvent(new PointerEvent('pointerdown',{pointerId:5}));
+            window.dispatchEvent(new Event('blur'));
+        }""")
+        self.assertEqual(self.ev("[status,input.fire]"), ["pause",False])
+
+
 if __name__ == "__main__":
     unittest.main()
