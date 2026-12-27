@@ -14,7 +14,8 @@ class Hotfix(unittest.TestCase):
     def setUpClass(cls):
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)
-        browser = pw.chromium.launch(
+        cls.webkit = os.getenv("BROWSER") == "webkit"
+        browser = pw.webkit.launch(executable_path=os.getenv("WEBKIT_EXECUTABLE")) if cls.webkit else pw.chromium.launch(
             executable_path=shutil.which("chromium"),
             args=["--enable-unsafe-swiftshader"],
         )
@@ -25,24 +26,51 @@ class Hotfix(unittest.TestCase):
         cls.errors = []
         page.on("pageerror", lambda exc: cls.errors.append(str(exc)))
         page.on("console", lambda msg: cls.errors.append(msg.text) if msg.type == "error" else None)
-        page.route("https://game.test/", lambda r: r.fulfill(
-            path=Path(__file__).resolve().parents[1] / "index.html",
-            content_type="text/html; charset=utf-8",
-        ))
+        # Match GitHub Pages project URLs, including their non-root base path.
+        base = "https://game.test/sector-zero/"
+        root = Path(__file__).resolve().parents[1]
+
+        def serve(route):
+            path = route.request.url.removeprefix(base) or "index.html"
+            asset = (root / path).resolve()
+            if not asset.is_relative_to(root) or not asset.is_file():
+                return route.abort()
+            route.fulfill(path=asset)
+
+        page.route(base + "**", serve)
         if "THREE_MODULE" in os.environ:
             page.route("**/three@0.160.1/build/three.module.js", lambda r: r.fulfill(
                 path=os.environ["THREE_MODULE"], content_type="application/javascript",
                 headers={"Access-Control-Allow-Origin": "*"},
             ))
         # Deliver frames explicitly to reproduce two taps between updates.
-        page.add_init_script("window.requestAnimationFrame = cb => { window.tick = cb; return 1 }")
-        page.goto("https://game.test/")
+        page.add_init_script("window.paint = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => { window.tick = cb; return 1 }")
+        page.goto(base)
+        cls.bind_modules()
+
+    @classmethod
+    def bind_modules(cls):
+        page = cls.page
+        # Import helpers in the test page only. Production modules have no globals.
+        page.evaluate("""async () => {
+            const {app} = await import('./src/main.js');
+            window.app = app;
+            for(const path of ['game/self-test','game/run','game/physics','game/enemies','game/data','math','ui/dom']){
+                Object.assign(window, await import('./src/'+path+'.js'));
+            }
+            Object.defineProperties(window,{
+                run:{get:()=>app.run},engine:{get:()=>app.engine},
+                input:{get:()=>app.controls.state},joyId:{get:()=>app.controls.joyId},
+                lookId:{get:()=>app.controls.lookId}
+            });
+            window.profile=app.profile;
+        }""")
         page.wait_for_function("() => !!engine", polling=50)
         cls.ev = staticmethod(page.evaluate)
 
     def setUp(self):
         self.page.set_viewport_size({"width": 844, "height": 390})
-        self.ev("() => { profile.sound=false; home(); start('mission'); last=0; uiTime=0 }")
+        self.ev("() => { profile.sound=false; app.home(); app.start('mission'); }")
 
     def tearDown(self):
         errors = self.errors.copy()
@@ -130,6 +158,21 @@ class Hotfix(unittest.TestCase):
         self.assertEqual(self.ev("[run.bolts.length,run.energy,input.fire]"), [1, 92, False])
 
     def test_simultaneous_move_look_fire_and_cancel(self):
+        if self.webkit:
+            # WebKit has no CDP endpoint. Use distinct PointerEvents for this sequence.
+            self.ev("""() => {
+                window.finger=(id,type,pointerId,clientX,clientY)=>$(id).dispatchEvent(
+                    new PointerEvent(type,{pointerId,clientX,clientY,pointerType:'touch'}));
+                finger('joystick','pointerdown',1,88,316);
+                finger('look','pointerdown',2,550,200);
+                finger('pulse','pointerdown',3,730,330);
+                finger('look','pointermove',2,510,205);
+            }""")
+            self.assertTrue(self.ev("input.x>0 && run.yaw>0 && input.fire"))
+            self.ev("""() => ['joystick','look','pulse'].forEach(
+                (id,i)=>finger(id,'pointercancel',i+1,0,0))""")
+            self.assertTrue(self.ev("!input.x && !input.fire && joyId===null && lookId===null"))
+            return
         cdp = self.page.context.new_cdp_session(self.page)
         try:
             def touch(event, points):
@@ -151,6 +194,12 @@ class Hotfix(unittest.TestCase):
         for w,h in [(844,390),(667,375),(568,320),(390,844),(375,667),(320,568)]:
             with self.subTest(w=w,h=h):
                 self.page.set_viewport_size({"width":w,"height":h})
+                self.page.wait_for_function(
+                    "([w,h]) => innerWidth === w && innerHeight === h",
+                    arg=[w,h], polling=25, timeout=3000,
+                )
+                # WebKit can apply visual viewport and CSS media changes on separate paints.
+                self.ev("new Promise(done=>paint(()=>paint(()=>done(true))))")
                 problems = self.ev("""() => {
                     const m=document.querySelector('.meterbox').getBoundingClientRect();
                     const issues=[];
@@ -171,7 +220,7 @@ class Hotfix(unittest.TestCase):
     def test_hud_wave_and_boot(self):
         self.assertFalse(self.page.locator("#boot").is_visible())
         self.ev("""() => {
-            run.phase='upgrade';upgrades();
+            run.phase='upgrade';tick(100);
             document.querySelector('[data-perk]').click();
         }""")
         self.assertEqual(self.ev("[$('wave').textContent,$('goal').textContent]"),
@@ -182,10 +231,12 @@ class Hotfix(unittest.TestCase):
             $('pulse').dispatchEvent(new PointerEvent('pointerdown',{pointerId:5}));
             window.dispatchEvent(new Event('blur'));
         }""")
-        self.assertEqual(self.ev("[status,input.fire]"), ["pause",False])
+        self.assertEqual(self.ev("[app.status,input.fire]"), ["pause",False])
 
 
     def lose_context(self):
+        if not self.ev("!!engine.renderer.getContext().getExtension('WEBGL_lose_context')"):
+            self.skipTest("WEBGL_lose_context extension unavailable")
         self.ev("""() => {
             const canvas=engine.renderer.domElement;
             window.loss=engine.renderer.getContext().getExtension('WEBGL_lose_context');
@@ -209,7 +260,7 @@ class Hotfix(unittest.TestCase):
         try:
             self.page.keyboard.press("Escape")
             self.ev("tick(200)")
-            self.assertEqual(self.ev("[status,run.time,input.fire]"), ["pause",before,False])
+            self.assertEqual(self.ev("[app.status,run.time,input.fire]"), ["pause",before,False])
         finally:
             self.restore_context()
 
@@ -219,37 +270,37 @@ class Hotfix(unittest.TestCase):
             self.lose_context()
             self.restore_context()
             self.assertFalse(self.ev("$('boot').classList.contains('error')"))
-            self.assertEqual(self.ev("[status,run.hp,run.credits]"), ["pause",73,12])
+            self.assertEqual(self.ev("[app.status,run.hp,run.credits]"), ["pause",73,12])
             self.assertGreater(self.ev("engine.renderer.info.render.calls"), 0)
             self.ev("""() => {
                 document.querySelector('[data-action=resume]').click();
                 tick(500);
             }""")
-            self.assertEqual(self.ev("status"), "game")
+            self.assertEqual(self.ev("app.status"), "game")
 
     def test_loss_during_upgrade(self):
-        self.ev("() => {run.phase='upgrade';upgrades()}")
+        self.ev("() => {run.phase='upgrade';tick(100)}")
         options = self.ev("$('overlay').textContent")
         self.lose_context()
         try:
             self.ev("document.querySelector('[data-perk]').click()")
-            self.assertEqual(self.ev("status"), "upgrade")
+            self.assertEqual(self.ev("app.status"), "upgrade")
         finally:
             self.restore_context()
         self.assertEqual(self.ev("$('overlay').textContent"), options)
         self.ev("document.querySelector('[data-perk]').click()")
-        self.assertEqual(self.ev("[status,run.wave]"), ["game",2])
+        self.assertEqual(self.ev("[app.status,run.wave]"), ["game",2])
 
     def test_menu_recovery(self):
-        self.ev("() => {home();go('play')}")
+        self.ev("() => {app.home();app.menu.go('play')}")
         self.lose_context()
         try:
             self.ev("document.querySelector('[data-start=mission]').click()")
-            self.assertEqual(self.ev("status"), "menu")
+            self.assertEqual(self.ev("app.status"), "menu")
         finally:
             self.restore_context()
         self.ev("document.querySelector('[data-start=mission]').click()")
-        self.assertEqual(self.ev("status"), "game")
+        self.assertEqual(self.ev("app.status"), "game")
 
     def test_mission_rewards_and_retry(self):
         games = self.ev("profile.games")
@@ -257,24 +308,24 @@ class Hotfix(unittest.TestCase):
             run.wave=5;beginWave(run);run.spawned=run.quota;
             tick(100);tick(120);
         }""")
-        self.assertEqual(self.ev("[status,run.result,profile.games]"), ["result",True,games+1])
+        self.assertEqual(self.ev("[app.status,run.result,profile.games]"), ["result",True,games+1])
         self.assertEqual(self.ev("JSON.parse(localStorage['sector-zero-reborn']).games"), games+1)
         self.ev("document.querySelector('[data-action=retry]').click()")
-        self.assertEqual(self.ev("[status,run.wave,run.mode]"), ["game",1,"mission"])
+        self.assertEqual(self.ev("[app.status,run.wave,run.mode]"), ["game",1,"mission"])
 
     def test_endless_upgrade_and_defeat(self):
         self.ev("""() => {
-            start('endless');run.wave=5;beginWave(run);run.spawned=run.quota;tick(100);
+            app.start('endless');run.wave=5;beginWave(run);run.spawned=run.quota;tick(100);
         }""")
-        self.assertEqual(self.ev("status"), "upgrade")
+        self.assertEqual(self.ev("app.status"), "upgrade")
         self.ev("""() => {
             document.querySelector('[data-perk]').click();run.core=0;tick(200);
         }""")
-        self.assertEqual(self.ev("[run.wave,status,run.result]"), [6,"result",False])
+        self.assertEqual(self.ev("[run.wave,app.status,run.result]"), [6,"result",False])
 
     def test_release_label(self):
-        self.assertIn("0.4.1", self.page.title())
-        self.assertIn("0.4.1", self.ev("$('boot').textContent"))
+        self.assertIn("0.5", self.page.title())
+        self.assertIn("0.5", self.ev("$('boot').textContent"))
 
 
     def test_large_enemies_can_attack_near_wall(self):
@@ -310,6 +361,94 @@ class Hotfix(unittest.TestCase):
             } finally {renderer.render=draw}
         }""")
         self.assertLess(z,-15.225)
+
+
+    def test_saved_profile_after_reload(self):
+        old = self.ev("JSON.stringify(profile)")
+        try:
+            self.ev("""localStorage.setItem('sector-zero-reborn', JSON.stringify({
+                xp:531,credits:217,games:10,best:7,history:[{wave:7,kills:60,time:183}],
+                operator:2,module:3,quality:'low',sound:false
+            }))""")
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev("[$('rank').textContent,$('credits').textContent,profile.games,profile.history[0].wave]"),
+                             ["6","217",10,7])
+            self.ev("app.start('mission')")
+            self.assertEqual(self.ev("[run.op.id,run.mod.id,profile.quality,profile.sound]"),
+                             ["warden","echo","low",False])
+        finally:
+            self.ev("value=>localStorage.setItem('sector-zero-reborn',value)", old)
+            self.page.reload()
+            self.bind_modules()
+
+    def test_short_tap_survives_render_without_simulation(self):
+        self.ev("""() => {
+            tick(100);
+            run.enemies=[{id:12,kind:'walker',x:0,z:10,hp:4,walk:0,offset:0,slow:0,hit:0}];
+        }""")
+        self.page.touchscreen.tap(730, 330)
+        self.ev("tick(108)")
+        self.assertEqual(self.ev("run.bolts.length"), 0)
+        self.ev("tick(117)")
+        self.assertEqual(self.ev("[run.bolts.length,run.energy]"), [1,92])
+
+    def test_short_keypress_survives_render_without_simulation(self):
+        self.ev("""() => {
+            tick(100);
+            run.enemies=[{id:12,kind:'walker',x:0,z:10,hp:4,walk:0,offset:0,slow:0,hit:0}];
+        }""")
+        self.page.keyboard.down("f")
+        self.ev("tick(108)")
+        self.assertEqual(self.ev("run.bolts.length"), 0)
+        self.page.keyboard.up("f")
+        self.ev("tick(117)")
+        self.assertEqual(self.ev("[run.bolts.length,run.energy]"), [1,92])
+
+    def test_pause_no_debt_and_low_frame_rate(self):
+        self.ev("() => {tick(100);tick(200);app.pause()}")
+        before = self.ev("run.time")
+        self.assertAlmostEqual(before,7/60)
+        self.ev("() => {tick(5000);app.resume();tick(10000)}")
+        self.assertAlmostEqual(self.ev("run.time"), before + 1/60)
+
+    def test_gear_preview_and_profile_persistence(self):
+        self.ev("""() => {
+            app.home();
+            document.querySelector('[data-page=gear]').click();
+            document.querySelector('[data-select="3"]').click();tick(100);
+            document.querySelector('[data-equip]').click();
+            document.querySelector('[data-tab=module]').click();
+            document.querySelector('[data-select="2"]').click();tick(120);
+            document.querySelector('[data-equip]').click();
+            app.menu.go('play');
+            document.querySelector('[data-start=mission]').click();tick(150);
+        }""")
+        self.assertEqual(self.ev("[run.op.id,run.mod.id,run.maxenergy]"),["nomad","frost",125])
+        self.assertEqual(self.ev("""async () => {
+            const {readProfile}=await import('./src/profile.js');
+            const loaded=readProfile();
+            return [loaded.operator,loaded.module];
+        }"""),[3,2])
+        self.ev("() => {profile.operator=profile.module=0}")
+
+    def test_click_settings_profile_and_close(self):
+        self.ev("""() => {
+            app.home();
+            app.menu.go('settings');
+            profile.quality='ultra';
+            document.querySelector('[data-quality]').click();tick(100);
+            document.querySelector('[data-sound]').click();
+        }""")
+        self.assertEqual(self.ev("[profile.quality,profile.sound,engine.renderer.shadowMap.enabled]"),
+                         ["low",True,False])
+        self.ev("""() => {
+            document.querySelector('[data-sound]').click();
+            document.querySelector('[data-quality]').click();
+            app.menu.go('profile');
+            document.querySelector('[data-page=home]').click();
+        }""")
+        self.assertTrue(self.ev("app.menu.getPreview().home && engine.renderer.shadowMap.enabled"))
 
 
 if __name__ == "__main__":
