@@ -93,9 +93,12 @@ function damageEnemy(r,e,power){if(e.hp<=0)return;e.hp-=power;e.hit=.16;if(r.mod
 function stepBolts(r,dt){for(const b of r.bolts){b.life-=dt;if(b.life<=0)continue;let n=Math.max(1,Math.ceil(dt*19/.35)),step=dt*19/n;for(let i=0;i<n;i++){b.x+=b.dx*step;b.z+=b.dz*step;if(blocked(b.x,b.z,.04)){b.life=0;break}let e=r.enemies.find(a=>a.hp>0&&dist(a,b)<variants[a.kind].scale*.62);if(e){damageEnemy(r,e,r.mod.power+r.power);effect(r,b.x,b.z,.85,b.color);if(r.mod.id==='nova'){for(const other of r.enemies)if(other!==e&&other.hp>0&&dist(other,e)<2.0)damageEnemy(r,other,1+r.power*.3)}b.life=0;break}}}r.bolts=r.bolts.filter(b=>b.life>0);r.enemies=r.enemies.filter(e=>e.hp>0)}
 function stepEnemy(r,e,dt){
  const v=variants[e.kind],radius=v.scale*.36,dPlayer=dist(r,e);
- const chase=dPlayer<5&&travelFraction(e,r,radius)===1;
+ // Large enemies only need room to reach melee distance, not the player's center.
+ const reach=1.05*v.scale;
+ const chase=dPlayer<5&&travelFraction(e,r,0)===1&&
+  (dPlayer<reach||travelFraction(e,r,radius)*dPlayer>dPlayer-reach);
  e.slow=Math.max(0,e.slow-dt);e.hit=Math.max(0,e.hit-dt);
- if(chase&&dPlayer<1.05*v.scale){r.hp-=dt*(e.kind==='boss'?16:6);r.hurt=.15;return}
+ if(chase&&dPlayer<reach){r.hp-=dt*(e.kind==='boss'?16:6);r.hurt=.15;return}
  if(!chase&&Math.hypot(e.x,e.z)<2.1+v.scale*.3){
   r.core-=dt*(e.kind==='boss'?11:e.kind==='heavy'?4:2.4);return
  }
@@ -124,7 +127,12 @@ function stepEnemy(r,e,dt){
     sepZ+=(e.z-other.z)/k*(gap-k)*dt*2;
    }
   }
-  slide(e,dx+sepX,dz+sepZ,radius);e.face=a;e.walk+=dt*speed*3;return;
+  // Step around a crowd instead of balancing indefinitely against its push.
+  if(sepX*dx+sepZ*dz<-.65*(dx*dx+dz*dz)){
+   const side=sepX*dz-sepZ*dx>=0?1:-1;
+   slide(e,.35*dx+side*dz,.35*dz-side*dx,radius);
+  }else slide(e,dx+sepX,dz+sepZ,radius);
+  e.face=a;e.walk+=dt*speed*3;return;
  }
 }
 function applyPerk(r,id){if(r.phase!=='upgrade'||!perks.some(p=>p.id===id))return false;if(id==='power')r.power++;if(id==='repair'){r.hp=Math.min(r.maxhp,r.hp+30);r.core=Math.min(100,r.core+30)}if(id==='speed')r.speed*=1.12;if(id==='regen')r.regen*=1.3;if(id==='shield'){r.maxhp+=20;r.hp+=20}r.wave++;beginWave(r);return true}
@@ -153,8 +161,8 @@ function renderMenu(){if(page==='home')return;let h='';
 }
 function dialog(title,body,buttons){$('overlay').innerHTML='<div class="dialog"><div class="eyebrow">SECTOR ZERO / REBORN</div><h2>'+title+'</h2>'+body+'<div class="buttons">'+buttons.map(b=>'<button data-action="'+b[0]+'" class="'+(b[2]?'primary':'secondary')+'">'+b[1]+'</button>').join('')+'</div></div>';$('overlay').classList.remove('hidden')}
 function closeDialog(){$('overlay').classList.add('hidden');$('overlay').innerHTML=''}
-const pulsePointers=new Set();
-let pendingPulse=false;
+const pulsePointers=new Map();
+let pendingPulse=false,inputFrame=0;
 function resetInput(){
  pulsePointers.clear();pendingPulse=false;
  input={x:0,z:0,fire:false,jump:false,boost:false};keys={};joyId=lookId=null;$('knob').style.transform='none';$('pulse').classList.remove('active')}
@@ -174,16 +182,16 @@ $('look').addEventListener('pointerdown',e=>{if(lookId!==null||status!=='game')r
 $('pulse').addEventListener('pointerdown',e=>{
  if(status!=='game')return;
  e.preventDefault();capture($('pulse'),e.pointerId);
- pulsePointers.add(e.pointerId);
- pendingPulse=input.fire=true;
+ pulsePointers.set(e.pointerId,inputFrame);
+ input.fire=true;
  $('pulse').classList.add('active');
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture']){
  $('pulse').addEventListener(name,e=>{
+  // Preserve a completed tap independently of cancellation of any other finger.
+  if(name==='pointerup'&&pulsePointers.get(e.pointerId)===inputFrame)pendingPulse=true;
   if(!pulsePointers.delete(e.pointerId))return;
   input.fire=pulsePointers.size>0;
-  // A normal release keeps a short tap until the next frame, even after capture is lost.
-  if(!input.fire&&name!=='pointerup')pendingPulse=false;
   $('pulse').classList.toggle('active',input.fire);
  });
 }
@@ -299,7 +307,7 @@ function makeEngine(THREE){
    if(!camReady){camera.position.copy(desired);camReady=true}
    else camera.position.lerp(desired,1-Math.exp(-Math.max(.001,dt)*10));
    // Clamp after smoothing. Retract immediately and ease back out when the view clears.
-   const fraction=travelFraction(r,camera.position,.22);
+   const fraction=travelFraction(r,camera.position,.29); // Roofs overhang walls by .225.
    camera.position.x=r.x+(camera.position.x-r.x)*fraction;
    camera.position.z=r.z+(camera.position.z-r.z)*fraction;
    camera.lookAt(target)
@@ -337,6 +345,7 @@ function frame(now){
     z:input.z+(keys.KeyS?1:0)-(keys.KeyW?1:0),
     fire:pendingPulse||input.fire||keys.KeyF,jump:input.jump,boost:input.boost
    });
+   inputFrame++;
    pendingPulse=input.jump=input.boost=false;
    if(run.fire>oldFire)beep(run.mod.id==='nova'?260:520,.075);
    if(run.notice){toast(run.notice);run.notice=''}

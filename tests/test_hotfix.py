@@ -118,6 +118,11 @@ class Hotfix(unittest.TestCase):
         self.ev("sendPulse('pointercancel',1)")
         self.assertFalse(self.ev("input.fire || $('pulse').classList.contains('active')"))
 
+        # Finger 2 completed a valid tap even though finger 1 was canceled.
+        self.ev("run.enemies=[{id:12,kind:'walker',x:0,z:10,hp:4,walk:0,offset:0,slow:0,hit:0}]")
+        self.ev("tick(100)")
+        self.assertEqual(self.ev("run.bolts.length"), 1)
+
     def test_tap_between_frames(self):
         self.ev("run.enemies=[{id:12,kind:'walker',x:0,z:10,hp:4,walk:0,offset:0,slow:0,hit:0}]")
         self.page.touchscreen.tap(730, 330)
@@ -270,6 +275,41 @@ class Hotfix(unittest.TestCase):
     def test_release_label(self):
         self.assertIn("0.4.1", self.page.title())
         self.assertIn("0.4.1", self.ev("$('boot').textContent"))
+
+
+    def test_large_enemies_can_attack_near_wall(self):
+        for kind in ("heavy", "boss"):
+            self.assertTrue(self.ev("""kind=>{
+                const r=makeRun();
+                r.x=-15;r.z=-15.43;
+                const e={kind,x:-15,z:-18,slow:0,walk:0,hit:0};
+                r.enemies=[e];
+                for(let i=0;i<180;i++)stepEnemy(r,e,1/60);
+                return r.hp<r.maxhp;
+            }""", kind), kind)
+
+    def test_crowd_cannot_pin_boss_behind_attacker(self):
+        self.assertTrue(self.ev("""()=>{
+            const r=makeRun();r.z=15;
+            const boss={kind:'boss',x:0,z:-4,slow:0,walk:0,hit:0};
+            r.enemies=[boss,{kind:'walker',x:0,z:-2.36}];
+            for(let i=0;i<360;i++)stepEnemy(r,boss,1/60);
+            return r.core<100;
+        }"""))
+
+    def test_jump_at_roof_overhang(self):
+        z=self.ev("""()=>{
+            const renderer=engine.renderer,draw=renderer.render;
+            let position;
+            renderer.render=(_,c)=>position=c.position;
+            try {
+                engine.render(null,0,.016);
+                run.x=-15;run.z=-15.43;run.pitch=1;run.y=.25;
+                engine.render(run,0,.016);
+                return position.z;
+            } finally {renderer.render=draw}
+        }""")
+        self.assertLess(z,-15.225)
 
 
 if __name__ == "__main__":
