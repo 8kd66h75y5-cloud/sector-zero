@@ -1,0 +1,59 @@
+import { clamp, dist } from '../math.js';
+import { movePlayer } from './physics.js';
+import { effect, usePulse, stepBolts } from './combat.js';
+import { stepEnemy, spawnEnemy } from './enemies.js';
+export function step(r, dt, input, random = Math.random) {
+  if (r.phase !== 'combat') return;
+  dt = clamp(dt, 0, 0.08);
+  r.time += dt;
+  r.fire = Math.max(0, r.fire - dt);
+  r.boost = Math.max(0, r.boost - dt);
+  r.boostWait = Math.max(0, r.boostWait - dt);
+  r.hurt = Math.max(0, r.hurt - dt);
+  r.energy = Math.min(r.maxenergy, r.energy + dt * 19 * r.regen);
+  if (input.boost && r.boostWait <= 0 && r.energy >= 22) {
+    r.boost = 0.28;
+    r.boostWait = 1.5;
+    r.energy -= 22;
+    effect(r, r.x, r.z, 0.12, '#8de6ed', 'ring');
+  }
+  movePlayer(r, dt, input);
+  r.delay -= dt;
+  if (r.spawned < r.quota && r.delay <= 0 && r.enemies.length < 12) {
+    spawnEnemy(r, random);
+    r.delay = Math.max(0.35, 1.05 - r.wave * 0.055);
+  }
+  if (input.fire) usePulse(r);
+  stepBolts(r, dt);
+  for (const e of r.enemies) stepEnemy(r, e, dt);
+  for (const c of r.cells) {
+    c.life -= dt;
+    if (dist(r, c) < 1.6) {
+      c.life = 0;
+      r.credits += c.value * 2;
+      r.energy = Math.min(r.maxenergy, r.energy + 18 * c.value);
+      r.core = Math.min(100, r.core + (r.op.id === 'warden' ? 5 : 2) * c.value);
+      effect(r, c.x, c.z, 0.45, '#ffe0a2', 'ring');
+    }
+  }
+  r.cells = r.cells.filter((c) => c.life > 0);
+  r.fx.forEach((f) => (f.life -= dt));
+  r.fx = r.fx.filter((f) => f.life > 0);
+  r.hp = clamp(r.hp, 0, r.maxhp);
+  r.core = clamp(r.core, 0, 100);
+  if (r.hp <= 0 || r.core <= 0) {
+    r.phase = 'done';
+    r.result = false;
+    return;
+  }
+  if (r.spawned >= r.quota && !r.enemies.length) {
+    if (r.mode === 'mission' && r.wave >= 5) {
+      r.phase = 'done';
+      r.result = true;
+    } else {
+      r.phase = 'upgrade';
+      r.bolts = [];
+      r.notice = 'ВОЛНА ОЧИЩЕНА';
+    }
+  }
+}
