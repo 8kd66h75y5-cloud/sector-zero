@@ -131,3 +131,64 @@
   .profileActions button { padding: 6px }
 }
 #menu:has(.personal) ~ #boot:not(.error) { display: none }
+
+/* Fitting, supply and research share the same touch controls. */
+#menu.headquarters { background: linear-gradient(90deg, #101719ed, #10171922 50%, #101719ed) }
+#menu.headquarters:has(.lab, .silhouette, .ledger) { background: #101719 }
+.headquarters .hqNav { padding-bottom: 5px; border-bottom: 1px solid var(--line) }
+.headquarters .hqNav nav button:not(.on) { background: transparent; border-color: transparent; color: var(--muted) }
+.headquarters .hqNav .on { color: #101719; background: var(--accent) }
+.headquarters .count { margin: 14px 0 4px }
+.headquarters .fitStatus { color: var(--muted); font-weight: 600 }
+.headquarters .reading.gain b { color: #a8d4b5 }
+.headquarters .reading.loss b { color: #f0aca1 }
+.headquarters .part.on { box-shadow: inset 3px 0 var(--accent) }
+.headquarters .part small { white-space: normal }
+.headquarters .workbench .panel { border-radius: 12px; overflow-wrap: anywhere }
+.headquarters .workbench .rail { max-width: 100% }
+.headquarters .workbench .rail > button { flex-shrink: 0 }
+.headquarters .turntable .rail { max-width: 100%; background: #101719a6; border-radius: 12px }
+.headquarters .silhouette { display: grid; place-items: center; min-height: 0 }
+.silhouette::before {
+  content: '?'; display: grid; place-items: center; font-size: 30px;
+  color: var(--muted); background: #263336; height: 85%; width: min(80%, 160px);
+  clip-path: polygon(34% 0,66% 0,72% 13%,65% 28%,95% 39%,100% 78%,82% 80%,78% 57%,76% 100%,24% 100%,22% 57%,18% 80%,0 78%,5% 39%,35% 28%,28% 13%);
+}
+.headquarters .lab .panel { background: #1a2427; border-radius: 12px }
+.headquarters .path { --path: #e2b66a }
+.headquarters .path:nth-child(2) { --path: #97c7d2 }
+.headquarters .path:nth-child(3) { --path: #c7b2e9 }
+.headquarters .path h4 { border-top: 3px solid var(--path); color: var(--path); padding: 6px; min-height: 54px }
+.headquarters .path button { padding: 10px 5px; line-height: 1.25 }
+.headquarters .path .on { border-color: var(--path); color: var(--path); background: #101719 }
+.headquarters .path .learned { box-shadow: inset 3px 0 #a8d4b5 }
+.headquarters .resources { padding: 5px 9px; background: #1a2427; border-radius: 8px }
+.headquarters .bill span { padding: 5px 8px; background: #101719; border-radius: 6px }
+.upgradeSteps { display: flex; gap: 6px; text-align: center; margin: 10px 0 }
+.upgradeSteps span { flex: 1; background: var(--quiet); padding: 5px; border-radius: 5px }
+.upgradeSteps .filled { background: var(--accent); color: #101719 }
+.preferences p { font-weight: 500; line-height: 1.45; color: var(--muted) }
+.preferences button[aria-pressed=true] { color: #a8d4b5; border-color: #709783 }
+.preferences a { color: var(--accent); display: inline-flex; min-height: 46px; align-items: center }
+#overlay .dialog:has(.summary) { background: #101719; text-align: left; border: 1px solid #344349 }
+.summary { font-variant-numeric: tabular-nums }
+.summary .metrics,.summary .loot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 }
+.summary .loot { grid-template-columns: repeat(4, 1fr) }
+.summary .metrics div,.summary .loot div { padding: 10px; background: #1a2427; border-radius: 8px }
+.summary small { color: #b3c0ba; display: block }
+.summary .metrics b { font-size: clamp(18px, 3vw, 26px) }
+.earnings { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; color: #e2b66a }
+.earnings b { font-size: 20px }
+.summary + .buttons button { min-height: 46px; flex: 1 }
+@media (orientation: portrait) {
+  .silhouette { grid-column: 1/-1; grid-row: 1 }
+}
+@media (max-width: 520px) {
+  .summary .loot { grid-template-columns: repeat(2, 1fr) }
+  .summary .metrics div { padding: 7px }
+  .summary .metrics { font-size: 12px }
+}
+@media (max-height: 390px) {
+  .summary .metrics div, .summary .loot div { padding: 6px 9px }
+  .summary .metrics,.summary .loot { margin: 6px 0 }
+}

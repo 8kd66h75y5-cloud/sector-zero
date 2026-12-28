@@ -1,3 +1,4 @@
+import { archive } from './archive.js';
 import { createWorkshop } from './workshop.js';
 import { recipes } from '../progression/technology.js';
 import { $ } from './dom.js';
@@ -18,7 +19,7 @@ import {
   purchase,
   rarities,
 } from '../progression/catalog.js';
-const sections = { hq: 'Сборка', techTree: 'Технологии', workshop: 'Мастерская', rewards: 'Награды' };
+const sections = { hq: 'Ангар', inventory: 'Инвентарь', shop: 'Магазин', techTree: 'Технологии', workshop: 'Мастерская', archive: 'Архив', rewards: 'Награды' };
 export const inHQ = (page) => Object.hasOwn(sections, page);
 const names = {
   hp: 'Прочность',
@@ -46,7 +47,7 @@ function rows(result, saved) {
   return join(keys, (k) => {
     const change = stats[k] !== saved[k],
       bonus = fmt(stats[k] - base[k]);
-    return `<div class="reading ${change ? 'diff' : ''}"><span>${names[k]}${limited.includes(k) ? ' · лимит' : ''}</span>
+    return `<div class="reading ${change ? (stats[k] > saved[k] ? 'gain' : 'loss') : ''}"><span>${names[k]}${limited.includes(k) ? ' · лимит' : ''}</span>
       <b>${change ? fmt(saved[k]) + ' → ' : ''}${fmt(stats[k])}${bonus ? ' (' + (bonus > 0 ? '+' : '') + bonus + ')' : ''}</b></div>`;
   });
 }
@@ -63,7 +64,12 @@ function ledger(p) {
   <div class="kicker">В наличии · ${p.credits} CR · ${p.materials.scrap} металлолома</div>
   ${button('section', 'hq', 'К сборке', false, false, 'primary')}</section>`;
 }
-function itemPanel(p, kind, id, unit, slot, key, locked) {
+const fitting = (page) => ['hq', 'inventory', 'shop'].includes(page);
+function catalog(p, kind, page) {
+  return Object.keys(parts).filter((key) => Object.hasOwn(slots[kind], parts[key].slot)
+    && (page === 'inventory' ? ownsPart(p, key) : parts[key].price > 0));
+}
+function itemPanel(p, kind, id, unit, slot, key, locked, page, filter, pending) {
   const options = Object.keys(parts).filter((k) => parts[k].slot === slot);
   const stock = unit.loadout[slot] ?? '';
   const chosen = key ?? stock;
@@ -82,11 +88,26 @@ function itemPanel(p, kind, id, unit, slot, key, locked) {
         : parts[k].price === null
           ? 'Награда'
           : parts[k].price + ' CR';
-  const left = `<div class="rail">${join(Object.keys(slots[kind]), (s) => button('slot', s, slots[kind][s], slot === s))}</div>
+  let left = `<div class="rail">${join(Object.keys(slots[kind]), (s) => button('slot', s, slots[kind][s], slot === s))}</div>
     ${join(['', ...options], (k) => button('part', k, `<b>${label(k)} ${stock === k ? '✓' : ''}</b><small>${price(k)}</small>`, chosen === k, false, 'part wide'))}
     <p>${roster[kind].find((x) => x.id === id).desc}</p>`;
+  if (page !== 'hq') {
+    const keys = catalog(p, kind, page);
+    const categories = [...new Set(keys.map((k) => parts[k].slot))];
+    const visible = keys.filter((k) => !filter || parts[k].slot === filter);
+    left = `<div class="rail">${button('filter', '', 'Все', !filter)}
+      ${join(categories, (s) => button('filter', s, slots[kind][s], filter === s))}</div>
+      <div class="kicker count">${sections[page]} · ${visible.length}</div>
+      ${join(visible, (k) => button('inspect', k,
+        `<b>${label(k)}</b><small>${slots[kind][parts[k].slot]} · ${unit.loadout[parts[k].slot] === k ? 'Установлено' : price(k)}</small>`,
+        chosen === k, false, 'part wide r' + parts[k].rarity)) || '<p>Здесь пока нет деталей.</p>'}`;
+  }
+  const buying = pending === chosen;
   const right = `<div class="kicker">${item ? '<span class="rarity r' + item.rarity + '">' + rarities[item.rarity] + '</span> · ' : ''}${p.credits} CR</div>
     <h3>${label(chosen)}</h3>
+    <div class="fitStatus">${chosen === stock ? 'На модели' : 'Примерка'} · ${slots[kind][slot]}</div>
+    ${chosen !== stock ? '<small>Сейчас · ' + label(stock) + '</small>' : ''}
+    ${buying ? '<p>После покупки останется ' + (p.credits - item.price) + ' CR</p>' : ''}
     <div class="reading">Нагрузка <b>${load} / ${capacity}</b></div>
     ${error ? '<p class="danger">' + error + '</p>' : ''}
     <div class="rail actionsHQ">${
@@ -104,26 +125,36 @@ function itemPanel(p, kind, id, unit, slot, key, locked) {
           : item.price === null
             ? button('section', 'rewards', 'К наградам')
             : button(
-                'buy',
+                page === 'shop' && !buying ? 'confirmBuy' : 'buy',
                 chosen,
-                'Купить · ' + item.price + ' CR',
+                (buying ? 'Подтвердить · ' : 'Купить · ') + item.price + ' CR',
                 false,
                 locked || !!error || p.credits < item.price,
                 'primary',
               )
     }
-    ${chosen !== stock ? button('cancel', '', 'Отмена') : ''}</div>${owned && recipes[chosen] ? button('manage', chosen, 'В мастерскую', false, false, 'wide') : ''}`;
+    ${chosen && chosen === stock && page === 'inventory' ? button('remove', '', 'Снять') : ''}
+    ${chosen !== stock ? button('cancel', '', buying ? 'Не покупать' : 'Отмена') : ''}</div>${owned && recipes[chosen] ? button('manage', chosen, 'В мастерскую', false, false, 'wide') : ''}`;
   return { left, right, preview };
 }
 
 export function createHQ(p, resetOrbit) {
   const lab = createWorkshop(p, button);
-  let page, kind, id, slot, part, zoom, look;
+  let record, page, kind, id, slot, part, zoom, look, filter, pending;
+  function inspect(key) {
+    part = key ?? null;
+    if (part) slot = parts[part].slot;
+  }
+  function magnify(ratio) {
+    if (look && Number.isFinite(ratio)) zoom = clamp(zoom * ratio, 0.7, 1.6);
+  }
   function select(nextKind, nextId = p[nextKind + 'Id']) {
     kind = nextKind;
     id = nextId;
     slot = Object.keys(slots[kind])[0];
-    part = null;
+    filter = '';
+    pending = null;
+    inspect(page === 'shop' || page === 'inventory' ? catalog(p, kind, page)[0] : null);
     zoom = 1;
     resetOrbit();
   }
@@ -133,10 +164,22 @@ export function createHQ(p, resetOrbit) {
     if (!keep) select('operator');
     else select(kind, id);
   }
+  function stage() {
+    return `<div class="turntable" aria-label="Поворот модели свайпом, масштаб двумя пальцами"><div class="rail">
+        ${button('zoom', -1, '−')}${button('zoom', 0, 'Сброс')}${button('zoom', 1, '+')}
+      </div></div>`;
+  }
   function body() {
     look = null;
+    if (page === 'archive') {
+      const entry = archive(p, record, button);
+      look = { kind: 'archive', record: entry.key };
+      return `<div class="workbench"><section class="panel">${entry.left}</section>
+        ${entry.key ? stage() : '<div class="silhouette" aria-label="Неизвестный тип"></div>'}
+        <aside class="panel">${entry.right}</aside></div>`;
+    }
     if (page === 'rewards') return ledger(p);
-    if (page !== 'hq') return lab.body(page);
+    if (!fitting(page)) return lab.body(page);
     const unit = p.units[kind][id],
       locked = !owns(p, kind, id),
       active = id === p[kind + 'Id'];
@@ -148,15 +191,13 @@ export function createHQ(p, resetOrbit) {
       <span>Ур. ${level(unit.xp)} · ${unit.xp} XP</span>
       ${locked ? button('section', 'rewards', 'Как открыть') : button('activate', id, active ? 'В отряде' : 'В отряд', false, active)}
     </div>`;
-    const panel = itemPanel(p, kind, id, unit, slot, part, locked);
+    const panel = itemPanel(p, kind, id, unit, slot, part, locked, page, filter, pending);
     look = { kind, id, entity, appearance: appearance(p, id, panel.preview) };
     const stats = build(p, kind, id, panel.preview);
     return (
       toolbar +
       `<div class="workbench"><section class="panel">${panel.left}</section>
-      <div class="turntable"><div class="rail">
-        ${button('zoom', -1, '−')}${button('zoom', 0, 'Сброс')}${button('zoom', 1, '+')}
-      </div></div>
+      ${stage()}
       <aside class="panel">${panel.right}
         <div class="kicker">${kind === 'operator' ? 'Характеристики' : 'Поддержка · авто'}</div>
         ${rows(stats, build(p, kind, id).stats)}<p>В скобках — изменение от базы.</p>
@@ -169,7 +210,7 @@ export function createHQ(p, resetOrbit) {
       ? [...target.querySelectorAll('.panel,.rail')].map((e) => [e.scrollLeft, e.scrollTop])
       : [];
     target.innerHTML =
-      `<header class="hqNav"><button data-page="home">‹ Ангар</button>
+      `<header class="hqNav"><button data-page="home">‹ Меню</button>
       <nav class="rail">${join(Object.entries(sections), ([key, text]) => button('section', key, text, page === key))}</nav><span class="crew">${p.operatorId.toUpperCase()} · ${p.droneId.toUpperCase()}</span></header>` +
       body();
     if (look) look.turntable = target.querySelector('.turntable');
@@ -177,6 +218,17 @@ export function createHQ(p, resetOrbit) {
       target.querySelectorAll('.panel,.rail').forEach((e, i) => {
         if (sectionsBefore[i]) [e.scrollLeft, e.scrollTop] = sectionsBefore[i];
       });
+    const tree = target.querySelector('.techTree');
+    const activeNode = tree?.querySelector('.path .on');
+    if (activeNode) {
+      const row = activeNode.getBoundingClientRect();
+      const bounds = tree.getBoundingClientRect();
+      const header = activeNode.parentElement.firstElementChild.offsetHeight;
+      if (row.top < bounds.top + header || row.bottom > bounds.bottom)
+        tree.scrollTop += row.top - bounds.top - header;
+      if (row.left < bounds.left || row.right > bounds.right)
+        tree.scrollLeft += row.left - bounds.left;
+    }
     for (const rail of target.querySelectorAll('.rail')) {
       const selected = rail.querySelector('.on');
       if (selected && rail.scrollWidth > rail.clientWidth)
@@ -185,6 +237,18 @@ export function createHQ(p, resetOrbit) {
   }
   function handle(action, value) {
     let write = false;
+    const confirmed = pending !== null && pending === value;
+    const cancellingBuy = action === 'cancel' && pending !== null;
+    if (action !== 'zoom') pending = null;
+    if (page === 'shop' || page === 'inventory') {
+      const keys = catalog(p, kind, page);
+      if (action === 'filter') {
+        filter = value;
+        inspect(keys.find((k) => !filter || parts[k].slot === filter));
+      }
+      if (action === 'inspect' && keys.includes(value)) inspect(value);
+      if (action === 'confirmBuy' && page === 'shop' && part === value) pending = value;
+    }
     if (action === 'section' && inHQ(value)) open(value, true);
     if (action === 'manage' || (action === 'recipe' && page === 'techTree')) {
       open('workshop', true);
@@ -198,6 +262,11 @@ export function createHQ(p, resetOrbit) {
       if (['recipe', 'tech', 'mode'].includes(action)) $('sub').querySelector('.workDetail').scrollTop = 0;
       return write;
     }
+    if (action === 'record' && page === 'archive') {
+      record = value;
+      resetOrbit();
+      zoom = 1;
+    }
     if (action === 'kind' && ['operator', 'drone'].includes(value)) select(value);
     if (action === 'unit' && roster[kind].some((x) => x.id === value)) select(kind, value);
     if (action === 'slot' && Object.hasOwn(slots[kind], value)) {
@@ -205,7 +274,8 @@ export function createHQ(p, resetOrbit) {
       part = null;
     }
     if (action === 'part' && (!value || parts[value]?.slot === slot)) part = value;
-    if (action === 'cancel') part = null;
+    if (action === 'cancel' && !cancellingBuy) part = null;
+    if (action === 'remove' && page === 'inventory' && p.units[kind][id].loadout[slot]) part = '';
     if (action === 'zoom') {
       zoom = value === '0' ? 1 : clamp(zoom + Number(value) * 0.15, 0.7, 1.6);
       if (value === '0') resetOrbit();
@@ -214,17 +284,23 @@ export function createHQ(p, resetOrbit) {
 
     if (owns(p, kind, id)) {
       if (action === 'activate') write = selectUnit(p, kind, id);
-      if (page === 'hq' && part === value) {
-        if (action === 'buy' && !checkLoadout(kind, id, look.appearance.loadout, p).error)
+      if (fitting(page) && part === value) {
+        if (action === 'buy' && (page === 'hq' || confirmed) && !checkLoadout(kind, id, look.appearance.loadout, p).error)
           write = purchase(p, value);
         if (action === 'apply') write = equipPart(p, kind, id, slot, value || null);
       }
     }
     render(!['section', 'kind', 'unit', 'slot'].includes(action));
+    if (['inspect','filter','part','cancel','confirmBuy'].includes(action)) {
+      const detail = $('sub').querySelector('.workbench aside');
+      if (detail) detail.scrollTop = 0;
+    }
     return write;
   }
   function preview() {
     if (!look) return {};
+    if (look.kind === 'archive')
+      return { workshop: 'archive', zoom, turntable: look.turntable, record: look.record };
     const { kind, entity, appearance } = look;
     return {
       zoom,
@@ -233,5 +309,5 @@ export function createHQ(p, resetOrbit) {
       ...(kind === 'operator' ? { op: entity, operatorLook: appearance } : { droneLook: appearance }),
     };
   }
-  return { open, render, handle, preview, staticPanel: () => page !== 'hq' };
+  return { open, render, handle, preview, magnify, staticPanel: () => !fitting(page) && !look?.record };
 }

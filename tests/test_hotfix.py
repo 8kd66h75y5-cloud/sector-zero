@@ -512,7 +512,7 @@ class Hotfix(unittest.TestCase):
         for w,h in [(844,390),(568,320),(390,844),(320,568)]:
             self.page.set_viewport_size(dict(width=w,height=h))
             self.ev("new Promise(done=>paint(()=>paint(()=>done(true))))")
-            for name in ['hq','rewards','techTree','workshop']:
+            for name in ['hq','rewards','techTree','workshop','inventory','shop','archive']:
                 with self.subTest(w=w,h=h,page=name):
                     self.ev("name=>app.menu.go(name)",name)
                     self.assertEqual(self.ev("""() => {
@@ -595,6 +595,61 @@ class Hotfix(unittest.TestCase):
                 self.ev("app.menu.go('home')")
         finally:
             self.page.set_viewport_size(dict(width=844,height=390))
+
+    def test_supply_and_archive(self):
+        old = self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("localStorage.removeItem('sector-zero-reborn')")
+            self.page.reload()
+            self.bind_modules()
+            self.ev("profile.credits=120;app.home();app.menu.go('shop');tick(100)")
+            self.hq('filter','helmet')
+            self.hq('inspect','scout-helm')
+            self.assertTrue(self.ev("!!document.querySelector('.reading.gain')"))
+            self.assertEqual(self.ev("app.menu.getPreview().operatorLook.loadout.helmet"),'scout-helm')
+            self.hq('confirmBuy')
+            self.hq('cancel')
+            self.assertEqual(self.ev("profile.credits"),120)
+            self.hq('confirmBuy')
+            self.hq('buy')
+            self.assertEqual(self.ev("profile.credits"),30)
+            self.assertNotIn("helmet",self.ev("profile.units.operator.vanguard.loadout"))
+            self.hq('section','inventory')
+            self.hq('inspect','scout-helm')
+            self.hq('apply')
+            self.assertEqual(self.ev("profile.units.operator.vanguard.loadout.helmet"),'scout-helm')
+            self.hq('kind','drone')
+            self.ev("""() => {
+                const t = document.querySelector('.turntable');
+                for (const [type,id,x] of [['pointerdown',4,300],['pointerdown',5,400],
+                  ['pointermove',5,440],['pointercancel',5,440],['pointermove',4,340],['pointerup',4,340]])
+                    t.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:id,clientX:x}));
+            }""")
+            self.assertGreater(self.ev("app.menu.getPreview().zoom"),1)
+            self.assertGreater(self.ev("app.menu.getPreview().orbit"),0)
+            self.hq('section','archive')
+            self.assertTrue(self.ev("!!document.querySelector('.silhouette')"))
+            self.ev("""() => {
+                app.start('mission');tick(150);run.encounters={walker:2,runner:0};
+                app.pause();document.querySelector('[data-action=finish]').click();
+            }""")
+            self.assertTrue(self.ev("!!document.querySelector('.summary .loot')"))
+            self.page.reload()
+            self.bind_modules()
+            self.ev("app.menu.go('archive');tick(250)")
+            self.assertEqual(self.ev("profile.progress.archive"), {'walker':2,'runner':0})
+            self.assertEqual(self.ev("app.menu.getPreview().record"),'walker')
+            self.hq('record','runner')
+            self.ev('tick(350)')
+            self.assertEqual(self.ev("app.menu.getPreview().record"),'runner')
+            self.hq('record','heavy')
+            self.assertIsNone(self.ev("app.menu.getPreview().record"))
+            self.ev("app.home();tick(450)")
+        finally:
+            self.ev("""value=>value===null?localStorage.removeItem('sector-zero-reborn'):
+                localStorage.setItem('sector-zero-reborn',value)""",old)
+            self.page.reload()
+            self.bind_modules()
 
     def test_release_label(self):
         self.assertIn("0.8A", self.page.title())

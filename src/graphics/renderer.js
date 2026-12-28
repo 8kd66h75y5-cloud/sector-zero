@@ -35,6 +35,7 @@ export function makeEngine(
   const view = createCamera(THREE);
   const { camera } = view;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let specimen, specimenId;
   let turntable = null;
   function frameTurntable(element) {
     if (element === turntable) return;
@@ -150,6 +151,24 @@ export function makeEngine(
     if (!game) {
       const { op, mod, showMod, home, orbit, zoom, workshop, operatorLook, droneLook } = preview;
       frameTurntable(preview.turntable ?? null);
+      if (specimenId !== preview.record) {
+        if (specimen) remove(specimen);
+        specimenId = preview.record;
+        specimen = null;
+        if (specimenId) {
+          specimen = models.create('enemy', { id: specimenId, ...variants[specimenId] });
+          specimen.position.y = 0.23;
+          hangar.add(specimen);
+        }
+      }
+      if (specimen) {
+        if (menuHero) menuHero.visible = false;
+        if (menuModule) menuModule.visible = false;
+        models.animate(specimen, { time: t, dt, speed: 0, face: orbit, hit: false });
+        view.showMenu(false, workshop, zoom);
+        renderer.render(scene, camera);
+        return;
+      }
       const soloDrone = workshop ? workshop === 'drone' : showMod;
       if (menuKey !== op.id) {
         remove(menuHero);

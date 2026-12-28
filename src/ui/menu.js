@@ -41,11 +41,11 @@ export function createMenu(profile) {
     return `<div class="history"><b>${row.win ? 'ЭВАКУАЦИЯ' : 'ОПЕРАЦИЯ ЗАВЕРШЕНА'}</b><br>Волна ${row.wave ?? 0} · ${row.kills ?? 0} очищено · ${row.time ?? 0} сек.${details}</div>`;
   }
   function head(s) {
-    return '<div class="screenhead"><h2>' + s + '</h2><button data-page="home">‹ В АНГАР</button></div>';
+    return '<div class="screenhead"><h2>' + s + '</h2><button data-page="home">‹ Меню</button></div>';
   }
   function go(p) {
     page = p;
-    $('sub').classList.toggle('personal', p === 'profile');
+    $('sub').classList.toggle('personal', ['profile', 'settings'].includes(p));
     $('sub').scrollTop = 0;
     const workshop = inHQ(p);
     $('menu').classList.toggle('headquarters', workshop);
@@ -136,7 +136,8 @@ export function createMenu(profile) {
           <div class="record">Лучшая волна <b>${profile.best}</b></div>
           <div class="eyebrow">Активный отряд</div>${team}
           <div class="profileActions"><button data-page="hq">Сборка</button>
-          <button data-page="rewards">Награды</button></div>
+          <button data-page="rewards">Награды</button>
+          <button data-page="archive">Архив</button><button data-page="shop">Магазин</button></div>
         </section>
         <section><div class="eyebrow">История операций</div>
           ${profile.history.length ? profile.history.slice(0, 15).map(historyRow).join('') :
@@ -144,16 +145,21 @@ export function createMenu(profile) {
         </section></div>`;
     }
     if (page === 'settings') {
-      let names = { low: 'ЭКО', auto: 'АВТО', ultra: 'УЛЬТРА' };
-      h =
-        head('НАСТРОЙКИ') +
-        '<div class="panel" style="max-width:520px"><div class="setting">Графика<button data-quality="1">' +
-        (names[profile.quality] || 'БАЛАНС') +
-        '</button></div><div class="setting">Звук<button data-sound="1">' +
-        (profile.sound ? 'ВКЛ' : 'ВЫКЛ') +
-        '</button></div><div class="setting">Анимация деталей<button data-effects="1">' +
-        (profile.effects ? 'ВКЛ' : 'ВЫКЛ') +
-        '</button></div><p>В режиме «Авто» разрешение, тени и детализация зависят от частоты кадров.</p><p>Левый стик — движение. Свайп справа — камера. Удерживай «Импульс», когда заражённые рядом. Собирай энергоячейки для восстановления станции.</p><p class="muted">ПК: WASD, мышь, F — импульс, пробел — прыжок, Shift — рывок. Дрон работает автоматически. Для телефона рекомендуем горизонтальный режим.</p><a href="./legacy-03.html">Открыть архив предыдущей версии</a></div>';
+      const names = { low: 'Эко', auto: 'Авто', ultra: 'Ультра' };
+      const toggle = (id, label) => `<div class="setting">${label}
+        <button data-${id}="1" aria-pressed="${profile[id]}">${profile[id] ? 'Вкл' : 'Выкл'}</button></div>`;
+      h = head('Настройки') + `<div class="dossier preferences">
+        <section><div class="eyebrow">Изображение и звук</div>
+          <div class="setting">Графика<button data-quality="1">${names[profile.quality]}</button></div>
+          <p>Авто подстраивает разрешение, тени и детализацию под частоту кадров. Эко снижает нагрузку.</p>
+          ${toggle('sound', 'Звук')}${toggle('effects', 'Анимация деталей')}
+        </section>
+        <section><div class="eyebrow">Управление</div>
+          <h3>На телефоне</h3><p>Левый стик — движение. Проведи справа для поворота камеры. Удерживай «Импульс» рядом с заражёнными.</p>
+          <p>В ангаре поворачивай модель свайпом и меняй масштаб двумя пальцами.</p>
+          <h3>Клавиатура</h3><p>WASD · движение, мышь · камера, F · импульс, пробел · прыжок, Shift · рывок.</p>
+          <a href="./legacy-03.html">Открыть архив предыдущей версии</a>
+        </section></div>`;
     }
     $('sub').innerHTML = h;
   }
@@ -196,7 +202,8 @@ export function createMenu(profile) {
     if (page === 'home' || page === 'gear' || inHQ(page)) orbit += dx;
   }
   return {
-    staticPanel: () => inHQ(page) && hq.staticPanel(),
+    magnify: hq.magnify,
+    staticPanel: () => ['settings', 'profile'].includes(page) || (inHQ(page) && hq.staticPanel()),
     handleHQ: (action, value) => inHQ(page) && hq.handle(action, value),
     getPreview,
     go,

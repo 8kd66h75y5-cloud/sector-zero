@@ -42,6 +42,7 @@ export function createSession() {
       run.pitch = clamp(run.pitch + dy, -1, 1);
     },
     rotate: menu.rotate,
+    magnify: menu.magnify,
     pause,
     resume,
   });
