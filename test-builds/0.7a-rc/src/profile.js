@@ -3,7 +3,8 @@ import { operators, modules } from './game/data.js';
 import { parts, roster, checkLoadout, addPart, ownsPart } from './progression/catalog.js';
 
 const KEY = 'sector-zero-reborn';
-const PREVIEW = KEY + '-preview-07a';
+const OLD_PREVIEW = KEY + '-preview-07a';
+const PREVIEW = OLD_PREVIEW + '-rc';
 const VERSION = 2;
 function withWorkshop(p) {
   return {
@@ -141,7 +142,10 @@ export function readProfile(storage, preview = false) {
   try {
     const store = storage ?? localStorage;
     raw = store.getItem(key) ?? null;
-    const seed = preview && raw === null ? (store.getItem(KEY) ?? null) : raw;
+    // Earlier acceptance builds shared the original preview key. Import it only once.
+    const seed = preview && raw === null
+      ? (store.getItem(OLD_PREVIEW) ?? store.getItem(KEY) ?? null)
+      : raw;
     const saved = seed === null ? {} : JSON.parse(seed);
     if (!isRecord(saved)) throw Error('profile');
     legacy = saved.schemaVersion === undefined;
