@@ -62,10 +62,16 @@ export function showResult(run, win, { reward, xp, bonus }) {
     win ? 'Эвакуация успешна' : 'Операция завершена',
     `<section class="summary">
       <div class="eyebrow">${run.mode === 'mission' ? 'Последний реактор' : 'Выживание'} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
-      <div class="metrics">${metric('Волна',run.wave)}${metric('Очищено',run.kills)}${metric('Время',duration)}</div>
+      <div class="metrics">${metric('Волна', run.wave)}${metric('Очищено', run.kills)}${metric('Время', duration)}</div>
       <div class="earnings"><b>+${reward} CR</b><span>+${xp} XP · профиль, оператор и дрон</span></div>
-      ${materials ? `<div class="loot">${metric('Металлолом',materials.scrap)}${metric('Схемы',materials.circuits)}
-        ${metric('Полимер',materials.polymer)}${metric('Кристаллы',materials.crystal)}</div>` : ''}
+      ${
+        materials
+          ? `<div class="loot">${metric('Металлолом', materials.scrap)}${metric('Схемы', materials.circuits)}
+        ${metric('Полимер', materials.polymer)}${metric('Кристаллы', materials.crystal)}</div>`
+          : ''
+      }
+      ${bonus?.boxes?.length ? '<p>Контейнеры · ' + bonus.boxes.join(', ') + '</p>' : ''}
+      ${run.clearedWave >= 10 ? '<p>Открой новые контейнеры в профиле.</p>' : ''}
       ${bonus?.first ? '<p>Полевой контейнер · Scout pack и BASTION открыты. 100 CR учтены.</p>' : ''}
       ${bonus?.scrap ? '<p>Полевой контейнер · 10 металлолома учтены.</p>' : ''}
       ${bonus?.aurora ? '<p>Aurora · 300 CR учтены.</p>' : ''}

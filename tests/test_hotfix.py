@@ -203,7 +203,7 @@ class Hotfix(unittest.TestCase):
                 problems = self.ev("""() => {
                     const m=document.querySelector('.meterbox').getBoundingClientRect();
                     const issues=[];
-                    for(const id of ['joystick','pulse','jump','boost','pause']){
+                    for(const id of ['joystick','pulse','jump','boost','ability','pause']){
                         const b=$(id).getBoundingClientRect();
                         if(b.left<m.right&&b.right>m.left&&b.top<m.bottom&&b.bottom>m.top)
                             issues.push(id+' overlaps meters');
@@ -379,7 +379,7 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_preview_profile_isolation(self):
-        for version in ('0.6a', '0.7a', '0.7b', '0.8a'):
+        for version in ('0.6a', '0.7a', '0.7b', '0.8a', '0.6b'):
             with self.subTest(version=version):
                 self.check_preview(version)
 
@@ -512,7 +512,7 @@ class Hotfix(unittest.TestCase):
         for w,h in [(844,390),(568,320),(390,844),(320,568)]:
             self.page.set_viewport_size(dict(width=w,height=h))
             self.ev("new Promise(done=>paint(()=>paint(()=>done(true))))")
-            for name in ['hq','rewards','techTree','workshop','inventory','shop','archive','skills','mutations']:
+            for name in ['hq','rewards','techTree','workshop','inventory','shop','archive','skills','mutations','tasks']:
                 with self.subTest(w=w,h=h,page=name):
                     self.ev("name=>app.menu.go(name)",name)
                     self.assertEqual(self.ev("""() => {
@@ -659,6 +659,57 @@ class Hotfix(unittest.TestCase):
             self.hq('record','heavy')
             self.assertIsNone(self.ev("app.menu.getPreview().record"))
             self.ev("app.home();tick(450)")
+        finally:
+            self.ev("""value=>value===null?localStorage.removeItem('sector-zero-reborn'):
+                localStorage.setItem('sector-zero-reborn',value)""",old)
+            self.page.reload()
+            self.bind_modules()
+
+    def test_stage_d_end_to_end(self):
+        old = self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("localStorage.removeItem('sector-zero-reborn')")
+            self.page.reload()
+            self.bind_modules()
+            self.ev("""() => {
+                app.start('endless'); tick(100);
+                Object.assign(run,{clearedWave:20,wave:21,cellsCollected:2,time:12,
+                  encounters:{walker:2,runner:1,heavy:1,boss:1}});
+                app.pause();document.querySelector('[data-action=finish]').click();
+                document.querySelector('[data-action=home]').click();
+                app.menu.go('tasks');
+            }""")
+            for name in ['atlas','echo','chimera']:
+                self.hq('claim','unlock-'+name)
+            self.hq('section','rewards')
+            self.hq('claim','tactical-0')
+            self.hq('claim','anomaly-0')
+            self.assertTrue(self.ev("profile.inventory.some(i=>i.itemId==='void')"))
+            self.ev("profile.units.operator.atlas.xp=2900")
+            self.hq('section','mutations')
+            self.hq('mutation','atlas')
+            self.hq('activate')
+            for n in range(4):
+                self.hq('stage',n)
+                self.ev('tick(200+performance.now())')
+                self.hq('mutate',n)
+            self.assertEqual(self.ev('profile.units.operator.atlas.mutationPath'),'B')
+            self.hq('section','skills')
+            self.hq('skill','energy.capacity')
+            self.hq('learn','energy.capacity')
+            self.assertTrue(self.ev("$('saveWarning').classList.contains('hidden')"))
+            self.page.reload()
+            self.bind_modules()
+            self.ev("app.start('mission');tick(100)")
+            self.assertEqual(self.ev("[run.op.id,run.maxenergy,run.operatorLook.mutationPath]"),['atlas',88,'B'])
+            self.ev("""$('ability').dispatchEvent(new PointerEvent('pointerdown',{pointerId:8}));tick(150)""")
+            self.assertGreater(self.ev('run.abilityTime'),5)
+            self.ev("""app.pause();document.querySelector('[data-action=finish]').click();
+                document.querySelector('[data-action=home]').click();app.menu.go('skills')""")
+            self.hq('resetSkills')
+            self.assertEqual(self.ev("profile.units.operator.atlas.unlockedSkillIds"),[])
+            self.assertEqual(self.ev("profile.history[0].operator.unlockedSkillIds"),['energy.capacity'])
+            self.assertEqual(self.ev("profile.history[0].operator.mutationPath"),'B')
         finally:
             self.ev("""value=>value===null?localStorage.removeItem('sector-zero-reborn'):
                 localStorage.setItem('sector-zero-reborn',value)""",old)

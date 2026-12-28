@@ -192,3 +192,10 @@
   .summary .metrics div, .summary .loot div { padding: 6px 9px }
   .summary .metrics,.summary .loot { margin: 6px 0 }
 }
+.actions #ability {
+  position:absolute; right:0; bottom:calc(100% + 6px);
+  width:106px; height:44px; border-radius:12px;
+  background:#101719d9; color:#bac6c3; font-size:11px;
+}
+.actions #ability.ready { border-color:#e2b66a; color:#e2b66a }
+.history summary { min-height:44px; padding:12px 0; cursor:pointer; color:var(--accent) }

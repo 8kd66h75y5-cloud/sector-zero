@@ -7,12 +7,25 @@ const pz = (z) => 50 + z * scale;
 export function updateHUD(run) {
   if (!run) return;
   let r = run;
+  const ability = $('ability');
+  if (ability && r.stats) {
+    const status =
+      r.abilityTime > 0
+        ? Math.ceil(r.abilityTime) + ' с'
+        : r.abilityWait > 0
+          ? Math.ceil(r.abilityWait) + ' с'
+          : Math.ceil(r.stats.abilityCost) + ' Э';
+    const label = r.op.ability + ' · ' + status;
+    if (ability.textContent !== label) ability.textContent = label;
+    ability.classList.toggle('ready', r.abilityWait <= 0 && r.energy >= r.stats.abilityCost);
+    $('boost').textContent = 'Рывок ' + Math.floor(r.stamina);
+  }
   if (r.droneLook) {
     const support =
       r.droneTime > 0
         ? (r.scan ? 'ПОИСК' : 'БАРЬЕР') + ' ' + Math.ceil(r.droneTime) + ' с'
         : 'через ' + Math.ceil(r.droneWait) + ' с';
-    const label = r.droneLook.id.toUpperCase() + ' · ' + support;
+    const label = r.droneLook.id.toUpperCase() + ' · ' + support + ' · ' + Math.floor(r.battery) + ' Э';
     if ($('support').textContent !== label) $('support').textContent = label;
   }
   $('wave').textContent = 'ВОЛНА ' + r.wave;
@@ -21,7 +34,7 @@ export function updateHUD(run) {
   $('clock').textContent =
     String(Math.floor(r.time / 60)).padStart(2, '0') + ':' + String(Math.floor(r.time % 60)).padStart(2, '0');
   $('salvage').textContent = r.credits + ' CR';
-  $('hp').textContent = Math.ceil(r.hp) + ' / ' + r.maxhp;
+  $('hp').textContent = Math.ceil(r.hp) + ' / ' + Math.ceil(r.maxhp);
   $('corehp').textContent = Math.ceil(r.core);
   $('energy').textContent = Math.ceil(r.energy);
   $('hpbar').style.width = (100 * r.hp) / r.maxhp + '%';
@@ -69,6 +82,12 @@ export function updateHUD(run) {
   c.fillStyle = '#ffe2a1';
   for (const a of r.cells) c.fillRect(px(a.x), pz(a.z), 2, 2);
   if (r.scan > 0) {
+    if (r.abilityTime > 0 && r.op.id === 'echo') {
+      c.strokeStyle = '#51e3d6';
+      for (const o of obstacles)
+        if (Math.hypot(o.x - r.x, o.z - r.z) < r.scan)
+          c.strokeRect(px(o.x - o.w / 2), pz(o.z - o.d / 2), o.w * scale, o.d * scale);
+    }
     c.fillStyle = '#73fff4';
     for (const a of r.cells)
       if (Math.hypot(a.x - r.x, a.z - r.z) < r.scan) c.fillRect(px(a.x) - 2, pz(a.z) - 2, 5, 5);
