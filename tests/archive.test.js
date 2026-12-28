@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readProfile, saveProfile, readOnly } from '../src/profile.js';
+import { makeRun, recordResult } from '../src/game/run.js';
+import { prepareRun } from '../src/game/support.js';
+import { spawnEnemy } from '../src/game/arrivals.js';
+import { stepBolts } from '../src/game/combat.js';
+
+test('archive saves actual sightings only on settlement and counts a defeat once', () => {
+  const values = new Map();
+  const storage = { getItem: k => values.get(k) ?? null, setItem: (k,v) => values.set(k,v) };
+  const profile = readProfile(storage);
+  profile.best = 15;
+  const r = makeRun();
+  prepareRun(r,profile);
+  assert.ok(spawnEnemy(r, () => 0.9));
+  assert.deepEqual(r.encounters,{walker:0});
+  assert.equal(profile.progress.archive,undefined);
+  const target = r.enemies[0];
+  r.bolts.push({ x:target.x, z:target.z, dx:0, dz:0, life:1 });
+  r.power = 4;
+  stepBolts(r,0);
+  assert.equal(r.kills,1);
+  recordResult(profile,r,false);
+  recordResult(profile,r,false);
+  assert.deepEqual(profile.progress.archive,{walker:1});
+  assert.ok(saveProfile(profile,storage));
+  assert.deepEqual(readProfile(storage).progress.archive,{walker:1});
+  profile.progress.archive.walker = -1;
+  storage.setItem('sector-zero-reborn', JSON.stringify(profile));
+  assert.ok(readOnly(readProfile(storage)));
+});

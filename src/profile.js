@@ -1,5 +1,5 @@
 import { validResearch, recipes } from './progression/technology.js';
-import { operators, modules } from './game/data.js';
+import { operators, modules, variants } from './game/data.js';
 import { parts, roster, checkLoadout, addPart, ownsPart } from './progression/catalog.js';
 
 const KEY = 'sector-zero-reborn';
@@ -77,6 +77,9 @@ function valid(p, old = false) {
     return false;
   if (!['scrap', 'circuits', 'polymer', 'crystal'].every((k) => counter(p.materials?.[k]))) return false;
   if (!counter(p.progress?.fieldRewards) || !Array.isArray(p.inventory)) return false;
+  const archive = p.progress.archive;
+  if (archive !== undefined && (!isRecord(archive) ||
+      Object.entries(archive).some(([id, n]) => !Object.hasOwn(variants, id) || !counter(n)))) return false;
   const ids = new Set();
   for (const item of p.inventory) {
     if (typeof item?.itemId !== 'string' || !Object.hasOwn(parts, item.itemId) || ids.has(item.itemId))

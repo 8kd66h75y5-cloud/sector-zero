@@ -14,6 +14,7 @@ export function prepareRun(r, p) {
   r.energy = r.maxenergy = r.stats.energy;
   r.damageScale = 100 / (100 + r.stats.defense);
   r.droneTime = r.droneWait = r.scan = 0;
+  r.encounters = {};
   r.clearedWave = 0;
 }
 
@@ -22,6 +23,10 @@ export function completeProgress(p, r, xp) {
     drone = r.droneLook;
   p.units.operator[operator.id].xp += xp;
   p.units.drone[drone.id].xp += xp;
+  for (const [kind, count] of Object.entries(r.encounters)) {
+    const archive = p.progress.archive ??= {};
+    archive[kind] = (archive[kind] ?? 0) + count;
+  }
   const bonus = { credits: 0, scrap: 0, first: false };
   // Legacy best is a reached wave. Only a clear recorded by this simulation counts.
   if (r.clearedWave >= 5) {

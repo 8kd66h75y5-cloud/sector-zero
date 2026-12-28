@@ -47,6 +47,7 @@ function damageEnemy(r, e, power) {
   if (e.hp <= 0) {
     r.cleared++;
     r.kills++;
+    if (r.encounters) r.encounters[e.kind] = (r.encounters[e.kind] ?? 0) + 1;
     r.credits += variants[e.kind].value;
     effect(r, e.x, e.z, 0.9, '#b7e7c8', 'ring');
     r.cells.push({ id: ++r.nextId, x: e.x, z: e.z, life: 20, value: e.kind === 'boss' ? 4 : 1 });
