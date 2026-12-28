@@ -3,7 +3,7 @@ import { operators, modules } from './game/data.js';
 import { parts, roster, checkLoadout, addPart, ownsPart } from './progression/catalog.js';
 
 const KEY = 'sector-zero-reborn';
-const PREVIEW = KEY + '-preview-07a';
+const PREVIEW = KEY + '-preview-07b';
 const VERSION = 2;
 function withWorkshop(p) {
   return {
@@ -132,7 +132,7 @@ function valid(p, old = false) {
 }
 
 export function readProfile(storage, preview = false) {
-  const key = preview ? PREVIEW : KEY;
+  const key = preview === '07a' ? KEY + '-preview-07a' : preview ? PREVIEW : KEY;
   let raw = null,
     profile,
     legacy = false,

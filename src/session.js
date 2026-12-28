@@ -20,7 +20,10 @@ import {
 } from './ui/overlay.js';
 
 export function createSession() {
-  const profile = readProfile(undefined, document.documentElement.hasAttribute('data-preview'));
+  const profile = readProfile(
+    undefined,
+    document.documentElement.dataset.preview === '' ? '07a' : document.documentElement.dataset.preview,
+  );
   if (readOnly(profile)) $('saveWarning').classList.remove('hidden');
   const menu = createMenu(profile);
   const beep = createAudio(profile);
@@ -165,7 +168,7 @@ export function createSession() {
   });
 
   function showReady() {
-    $('boot').textContent = 'REBORN 0.7A · 3D ГОТОВ';
+    $('boot').textContent = 'REBORN 0.7B · 3D ГОТОВ';
     $('boot').classList.remove('error');
   }
   function setContextLost(lost) {
@@ -223,7 +226,10 @@ export function createSession() {
     const elapsed = last === null ? STEP : Math.max(0, (now - last) / 1000);
     last = now;
     try {
-      if (status === 'game') clock.advance(elapsed, simulate);
+      if (status === 'game') {
+        engine?.adapt(elapsed);
+        clock.advance(elapsed, simulate);
+      }
       // Full-rate gameplay. Limit the idle hangar and skip the opaque headquarters lists.
       if (status === 'game' || now <= lastDraw || now - lastDraw >= 1000 / 30 - 0.1) {
         if (status !== 'menu' || !menu.staticPanel()) {
