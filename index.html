@@ -4,40 +4,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#111a20" />
-    <title>SECTOR ZERO • REBORN 0.7B</title>
+    <title>SECTOR ZERO • 0.8A · COMFORT V2</title>
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./progression.css" />
+    <link rel="stylesheet" href="./comfort.css" />
   </head>
   <body>
     <div id="world"></div>
     <div id="vignette"></div>
     <div id="menu">
       <header class="top">
-        <div class="brand">SECTOR<i> // </i>ZERO</div>
-        <div class="wallet">РАНГ <b id="rank">1</b> &nbsp;·&nbsp; <b id="credits">0</b> CR</div>
+        <div class="brand"><i aria-hidden="true"></i>SECTOR <strong>ZERO</strong></div>
+        <div class="wallet">Ранг <b id="rank">1</b> <b id="credits">0</b> CR</div>
       </header>
       <main id="home">
-        <div class="homecopy">
-          <div class="eyebrow">НОВЫЙ ЦИКЛ / REBORN</div>
-          <h1>SECTOR<br /><span class="accent">ZERO.</span></h1>
-          <p>
-            Мёртвый город. Последний реактор. Собери энергию, удержи станцию и выбери, кем станет твой
-            оператор.
-          </p>
-          <div class="nav">
-            <button class="primary" data-page="play">ВЫЙТИ В СЕКТОР <span>↗</span></button>
-            <button data-page="hq">ШТАБ · МАСТЕРСКАЯ <span>›</span></button>
-            <button data-page="gear">АРСЕНАЛ И ОПЕРАТОРЫ <span>›</span></button>
-            <button data-page="profile">ЛИЧНОЕ ДЕЛО <span>›</span></button>
-            <button data-page="settings">НАСТРОЙКИ <span>›</span></button>
-          </div>
-        </div>
-        <div class="heroLabel">
-          <div class="eyebrow">ОПЕРАТОР / В ГОТОВНОСТИ</div>
-          <b id="heroName">VANGUARD</b>
-          <div class="muted">СЕКТОР 07 · ПРОМЗОНА</div>
-        </div>
-        <div class="version">REBORN 0.7B · THREE.JS · SOLO</div>
+        <section class="terminal">
+          <div class="eyebrow">Сектор 07 &nbsp; / &nbsp; Операции</div>
+          <h1>Промзона</h1>
+          <nav aria-label="Главное меню">
+          <button data-page="play"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5l8 7-8 7m9-14 8 7-8 7"/></svg>Выйти в сектор</button>
+          <button data-page="hq"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 5 9-5M12 12v9"/></svg>Ангар</button>
+          <button data-page="gear"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4l5-2q3 6 6 0l5 2-2 6 2 10H4l2-10zM9 13h6"/></svg>Арсенал</button>
+          <button data-page="workshop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4a6 6 0 0 0-5 8l-6 6 3 3 6-6a6 6 0 0 0 8-7l-4 4-4-4z"/></svg>Мастерская</button>
+          <button data-page="techTree"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3"/></svg>Технологии</button>
+          <button data-page="profile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
+          <button data-page="settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h10m5 0h3M8 5h5v4H8zM13 15h5v4h-5z"/></svg>Настройки</button>
+          </nav>
+        </section>
+        <aside class="squad">
+          <div class="eyebrow">Активный отряд</div>
+          <b id="heroName"></b><span id="heroLevel"></span>
+          <b id="partner"></b><span id="partnerLevel"></span>
+        </aside>
       </main>
       <section id="sub" class="screen hidden"></section>
     </div>

@@ -22,7 +22,7 @@ function costLine(p, q) {
     amounts
       .map((n, i) =>
         n
-          ? `<span class="${!q.refund && n > have[i] ? 'danger' : ''}">${resourceNames[i]} <b>${q.refund ? '+' : ''}${n}</b></span>`
+          ? `<span class="${!q.refund && n > have[i] ? 'danger' : ''}">${resourceNames[i]} <b>${q.refund ? '+' : ''}${n}</b>${q.refund ? '' : ' / ' + have[i]}</span>`
           : '',
       )
       .join('') +
@@ -103,7 +103,7 @@ export function createWorkshop(p, button) {
       .map(([key, title]) => {
         const nodes = technologies.filter((t) => t.branch === key);
         return (
-          `<div class="path"><h4>${title}</h4>` +
+          `<div class="path"><h4>${title}<small>${nodes.filter((t) => p.technologies.includes(t.id)).length} / ${nodes.length}</small></h4>` +
           nodes
             .map((t, i) => {
               const learned = p.technologies.includes(t.id),
@@ -127,7 +127,8 @@ export function createWorkshop(p, button) {
     const known = p.technologies.includes(node);
     return `<section class="panel techTree">${columns}</section>
   <aside class="panel workDetail"><div class="kicker">${branches[t.branch]} · ${p.technologies.length}/15</div>
-  <h3>${t.name}</h3><p>${t.description}</p>
+  <h3>${t.name}</h3>
+  ${t.previous && !p.technologies.includes(t.previous) ? button('tech', t.previous, 'Требуется · ' + technologies.find(x => x.id === t.previous).name) : ''}<p>${t.description}</p>
   ${t.blueprint ? '<p>' + effects(t.blueprint, 0) + '</p>' : ''}
   ${known ? '<p class="learned">✓ Изучено</p>' : costLine(p, { cost: t.cost }) + command(q)}
   ${known && t.blueprint ? button('recipe', t.blueprint, 'В мастерскую') : ''}
@@ -165,8 +166,9 @@ export function createWorkshop(p, button) {
   <aside class="panel workDetail">
   <div class="toolTitle"><h3>${parts[id].name} ${item ? '+' + rank : ''}</h3>
   ${item ? button('lock', id, item.locked ? 'Снять замок' : 'Закрепить') : ''}</div>
+  ${item ? `<div class="upgradeSteps" aria-label="Ранг ${rank} из 3">${[1,2,3].map(n => `<span class="${rank >= n ? 'filled' : ''}">+${n}</span>`).join('')}</div>` : ''}
   <p>${target > rank ? 'После улучшения до +' + target + ' · ' : ''}${effects(id, target)}</p>
-  ${price || q.refund ? '<div class="kicker">' + (q.refund ? 'Возврат · без CR' : 'Затраты') + '</div>' : ''}
+  ${price || q.refund ? '<div class="kicker">' + (q.refund ? 'Возврат · без CR' : 'Затраты / в наличии') + '</div>' : ''}
   ${costLine(p, { ...q, cost: price })}
   ${mode === 'recycle' ? '' : comparison(p, id, target)}
   <div class="workCommand">${command(q)}

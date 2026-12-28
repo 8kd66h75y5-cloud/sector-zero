@@ -42,6 +42,7 @@ export function spawnEnemy(r, random = Math.random, point = choose(r, random)) {
     walk: 0,
     offset: random() * TAU,
   });
+  if (r.encounters) r.encounters[kind] ??= 0;
   r.spawned++;
   return true;
 }

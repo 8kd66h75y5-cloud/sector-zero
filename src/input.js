@@ -1,6 +1,6 @@
 import { $ } from './ui/dom.js';
 
-export function createControls({ getStatus, look, rotate, pause, resume }) {
+export function createControls({ getStatus, look, rotate, magnify, pause, resume }) {
   let input,
     keys,
     joyId,
@@ -11,7 +11,7 @@ export function createControls({ getStatus, look, rotate, pause, resume }) {
   let pendingPulse = false,
     inputFrame = 0;
   function resetInput() {
-    previewDrag = null;
+    fingers.clear();
     pulsePointers.clear();
     pendingPulse = false;
     input = { x: 0, z: 0, fire: false, jump: false, boost: false };
@@ -99,19 +99,29 @@ export function createControls({ getStatus, look, rotate, pause, resume }) {
   }
   window.addEventListener('blur', pause);
   window.addEventListener('orientationchange', resetInput);
-  let previewDrag = null;
+  const fingers = new Map();
+  function span() {
+    const [a, b] = fingers.values();
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
   document.addEventListener('pointerdown', (e) => {
-    if (getStatus() === 'menu' && !e.target.closest('button,.panel,.top'))
-      previewDrag = { id: e.pointerId, x: e.clientX };
+    if (getStatus() !== 'menu' || e.target.closest('button,.panel,.top,select,.rail,.personal')) return;
+    const stage = e.target.closest('.turntable');
+    if (fingers.size >= 2 || (fingers.size && !stage)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (stage) capture(stage, e.pointerId);
   });
   document.addEventListener('pointermove', (e) => {
-    if (previewDrag && e.pointerId === previewDrag.id) {
-      rotate((e.clientX - previewDrag.x) * 0.012);
-      previewDrag.x = e.clientX;
-    }
+    const finger = fingers.get(e.pointerId);
+    if (!finger || getStatus() !== 'menu') return;
+    const distance = fingers.size === 2 ? span() : null;
+    if (distance === null) rotate((e.clientX - finger.x) * 0.012);
+    finger.x = e.clientX;
+    finger.y = e.clientY;
+    if (distance > 1) magnify(span() / distance);
   });
-  document.addEventListener('pointerup', () => (previewDrag = null));
-  document.addEventListener('pointercancel', () => (previewDrag = null));
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    document.addEventListener(event, (e) => fingers.delete(e.pointerId));
   window.addEventListener('keydown', (e) => {
     if (getStatus() === 'lost') return;
     if (e.code === 'Escape' && !e.repeat) {

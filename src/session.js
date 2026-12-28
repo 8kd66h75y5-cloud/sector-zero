@@ -42,6 +42,7 @@ export function createSession() {
       run.pitch = clamp(run.pitch + dy, -1, 1);
     },
     rotate: menu.rotate,
+    magnify: menu.magnify,
     pause,
     resume,
   });
@@ -168,7 +169,7 @@ export function createSession() {
   });
 
   function showReady() {
-    $('boot').textContent = 'REBORN 0.7B · 3D ГОТОВ';
+    $('boot').textContent = '0.8A · COMFORT V2 · 3D ГОТОВ';
     $('boot').classList.remove('error');
   }
   function setContextLost(lost) {

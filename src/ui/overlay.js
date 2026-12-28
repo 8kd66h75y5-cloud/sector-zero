@@ -14,7 +14,7 @@ export function toast(s) {
 }
 export function dialog(title, body, buttons) {
   $('overlay').innerHTML =
-    '<div class="dialog"><div class="eyebrow">SECTOR ZERO / REBORN</div><h2>' +
+    '<div class="dialog"><div class="eyebrow">SECTOR ZERO / 07</div><h2>' +
     title +
     '</h2>' +
     body +
@@ -54,30 +54,25 @@ export function showUpgrades(run) {
   );
 }
 export function showResult(run, win, { reward, xp, bonus }) {
+  const seconds = Math.floor(run.time);
+  const duration = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  const materials = bonus?.collected;
+  const metric = (label, value) => `<div><small>${label}</small><b>${value}</b></div>`;
   dialog(
-    win ? 'ЭВАКУАЦИЯ УСПЕШНА' : 'ОПЕРАЦИЯ ЗАВЕРШЕНА',
-    '<p>Волна ' +
-      run.wave +
-      ' · очищено ' +
-      run.kills +
-      '<br>+' +
-      reward +
-      ' CR · +' +
-      xp +
-      ' XP профилю, оператору и дрону' +
-      (bonus?.collected
-        ? `<br>Металл +${bonus.collected.scrap} · Схемы +${bonus.collected.circuits} · Полимер +${bonus.collected.polymer} · Кристаллы +${bonus.collected.crystal}`
-        : '') +
-      (bonus?.aurora ? '<br>Aurora · 300 CR учтены' : '') +
-      (bonus?.first
-        ? '<br>Полевой · Scout pack и 100 CR уже учтены. Доступен BASTION.'
-        : bonus?.scrap
-          ? '<br>Полевой · 10 металлолома учтены'
-          : '') +
-      '</p>',
+    win ? 'Эвакуация успешна' : 'Операция завершена',
+    `<section class="summary">
+      <div class="eyebrow">${run.mode === 'mission' ? 'Последний реактор' : 'Выживание'} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
+      <div class="metrics">${metric('Волна',run.wave)}${metric('Очищено',run.kills)}${metric('Время',duration)}</div>
+      <div class="earnings"><b>+${reward} CR</b><span>+${xp} XP · профиль, оператор и дрон</span></div>
+      ${materials ? `<div class="loot">${metric('Металлолом',materials.scrap)}${metric('Схемы',materials.circuits)}
+        ${metric('Полимер',materials.polymer)}${metric('Кристаллы',materials.crystal)}</div>` : ''}
+      ${bonus?.first ? '<p>Полевой контейнер · Scout pack и BASTION открыты. 100 CR учтены.</p>' : ''}
+      ${bonus?.scrap ? '<p>Полевой контейнер · 10 металлолома учтены.</p>' : ''}
+      ${bonus?.aurora ? '<p>Aurora · 300 CR учтены.</p>' : ''}
+    </section>`,
     [
       ['retry', 'ЕЩЁ РАЗ', true],
-      ['home', 'В АНГАР', false],
+      ['home', 'В МЕНЮ', false],
     ],
   );
 }
