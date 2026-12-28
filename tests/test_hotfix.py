@@ -512,7 +512,7 @@ class Hotfix(unittest.TestCase):
         for w,h in [(844,390),(568,320),(390,844),(320,568)]:
             self.page.set_viewport_size(dict(width=w,height=h))
             self.ev("new Promise(done=>paint(()=>paint(()=>done(true))))")
-            for name in ['hq','rewards','techTree','workshop','inventory','shop','archive']:
+            for name in ['hq','rewards','techTree','workshop','inventory','shop','archive','skills','mutations']:
                 with self.subTest(w=w,h=h,page=name):
                     self.ev("name=>app.menu.go(name)",name)
                     self.assertEqual(self.ev("""() => {
@@ -595,6 +595,20 @@ class Hotfix(unittest.TestCase):
                 self.ev("app.menu.go('home')")
         finally:
             self.page.set_viewport_size(dict(width=844,height=390))
+
+    def test_evolution_guide(self):
+        before = self.ev("JSON.stringify(profile)")
+        self.ev("app.home();app.menu.go('skills')")
+        self.assertEqual(self.ev("document.querySelectorAll('[data-hq=skill]').length"),15)
+        self.hq('skill','endurance.survivor')
+        self.assertIn("Адаптация",self.ev("document.querySelector('.workDetail').innerText"))
+        self.hq('kind','drone')
+        self.hq('skill','flight.vector')
+        self.assertIn("Вектор",self.ev("document.querySelector('.workDetail').innerText"))
+        self.hq('section','mutations')
+        self.hq('mutation','echo')
+        self.assertIn("Точный отклик",self.ev("document.querySelector('.workDetail').innerText"))
+        self.assertEqual(self.ev("JSON.stringify(profile)"),before)
 
     def test_supply_and_archive(self):
         old = self.ev("localStorage.getItem('sector-zero-reborn')")

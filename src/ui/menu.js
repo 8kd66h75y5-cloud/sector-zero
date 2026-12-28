@@ -137,7 +137,8 @@ export function createMenu(profile) {
           <div class="eyebrow">Активный отряд</div>${team}
           <div class="profileActions"><button data-page="hq">Сборка</button>
           <button data-page="rewards">Награды</button>
-          <button data-page="archive">Архив</button><button data-page="shop">Магазин</button></div>
+          <button data-page="archive">Архив</button><button data-page="shop">Магазин</button>
+          <button data-page="skills">Навыки</button><button data-page="mutations">Мутации</button></div>
         </section>
         <section><div class="eyebrow">История операций</div>
           ${profile.history.length ? profile.history.slice(0, 15).map(historyRow).join('') :

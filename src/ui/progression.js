@@ -1,3 +1,5 @@
+import { skillTree, mutationGuide } from './evolution.js';
+import { mutations } from '../progression/evolution.js';
 import { archive } from './archive.js';
 import { createWorkshop } from './workshop.js';
 import { recipes } from '../progression/technology.js';
@@ -19,7 +21,7 @@ import {
   purchase,
   rarities,
 } from '../progression/catalog.js';
-const sections = { hq: 'Ангар', inventory: 'Инвентарь', shop: 'Магазин', techTree: 'Технологии', workshop: 'Мастерская', archive: 'Архив', rewards: 'Награды' };
+const sections = { hq: 'Ангар', inventory: 'Инвентарь', shop: 'Магазин', techTree: 'Технологии', workshop: 'Мастерская', archive: 'Архив', rewards: 'Награды', skills: 'Навыки', mutations: 'Мутации' };
 export const inHQ = (page) => Object.hasOwn(sections, page);
 const names = {
   hp: 'Прочность',
@@ -140,6 +142,7 @@ function itemPanel(p, kind, id, unit, slot, key, locked, page, filter, pending) 
 
 export function createHQ(p, resetOrbit) {
   const lab = createWorkshop(p, button);
+  let skill, mutation = 'atlas';
   let record, page, kind, id, slot, part, zoom, look, filter, pending;
   function inspect(key) {
     part = key ?? null;
@@ -179,7 +182,8 @@ export function createHQ(p, resetOrbit) {
         <aside class="panel">${entry.right}</aside></div>`;
     }
     if (page === 'rewards') return ledger(p);
-    if (!fitting(page)) return lab.body(page);
+    if (page === 'mutations') return mutationGuide(mutation, button);
+    if (!fitting(page) && page !== 'skills') return lab.body(page);
     const unit = p.units[kind][id],
       locked = !owns(p, kind, id),
       active = id === p[kind + 'Id'];
@@ -191,6 +195,7 @@ export function createHQ(p, resetOrbit) {
       <span>Ур. ${level(unit.xp)} · ${unit.xp} XP</span>
       ${locked ? button('section', 'rewards', 'Как открыть') : button('activate', id, active ? 'В отряде' : 'В отряд', false, active)}
     </div>`;
+    if (page === 'skills') return toolbar + skillTree(unit, kind, skill, button);
     const panel = itemPanel(p, kind, id, unit, slot, part, locked, page, filter, pending);
     look = { kind, id, entity, appearance: appearance(p, id, panel.preview) };
     const stats = build(p, kind, id, panel.preview);
@@ -262,6 +267,8 @@ export function createHQ(p, resetOrbit) {
       if (['recipe', 'tech', 'mode'].includes(action)) $('sub').querySelector('.workDetail').scrollTop = 0;
       return write;
     }
+    if (action === 'skill' && page === 'skills') skill = value;
+    if (action === 'mutation' && page === 'mutations' && Object.hasOwn(mutations, value)) mutation = value;
     if (action === 'record' && page === 'archive') {
       record = value;
       resetOrbit();
@@ -295,6 +302,7 @@ export function createHQ(p, resetOrbit) {
       const detail = $('sub').querySelector('.workbench aside');
       if (detail) detail.scrollTop = 0;
     }
+    if (action === 'mutation' || action === 'skill') $('sub').querySelector('.workDetail').scrollTop = 0;
     return write;
   }
   function preview() {
