@@ -2,9 +2,9 @@
 // its animation state and releases only its own resources, never a shared asset.
 export function createVisuals(defaults, overrides = {}, appearance = {}) {
   const instances = new WeakMap();
-  function create(type, definition) {
+  function create(type, definition, look) {
     const factory = overrides[type]?.[definition.id] ?? defaults[type];
-    const instance = factory({ definition, appearance: appearance[type]?.[definition.id] });
+    const instance = factory({ definition, appearance: appearance[type]?.[definition.id], look });
     instances.set(instance.root, instance);
     return instance.root;
   }

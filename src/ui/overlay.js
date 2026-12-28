@@ -53,10 +53,24 @@ export function showUpgrades(run) {
     [],
   );
 }
-export function showResult(run, win, { reward, xp }) {
+export function showResult(run, win, { reward, xp, bonus }) {
   dialog(
     win ? 'ЭВАКУАЦИЯ УСПЕШНА' : 'ОПЕРАЦИЯ ЗАВЕРШЕНА',
-    '<p>Волна ' + run.wave + ' · очищено ' + run.kills + '<br>+' + reward + ' CR · +' + xp + ' XP</p>',
+    '<p>Волна ' +
+      run.wave +
+      ' · очищено ' +
+      run.kills +
+      '<br>+' +
+      reward +
+      ' CR · +' +
+      xp +
+      ' XP профилю, оператору и дрону' +
+      (bonus?.first
+        ? '<br>Полевой · Scout pack и 100 CR уже учтены. Доступен BASTION.'
+        : bonus?.scrap
+          ? '<br>Полевой · +10 металлолома'
+          : '') +
+      '</p>',
     [
       ['retry', 'ЕЩЁ РАЗ', true],
       ['home', 'В АНГАР', false],

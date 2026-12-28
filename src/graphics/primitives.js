@@ -5,6 +5,7 @@ export function createPrimitives(THREE) {
     cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
     cone: new THREE.ConeGeometry(1, 1, 9),
     ring: new THREE.TorusGeometry(1, 0.035, 5, 32),
+    duct: new THREE.TorusGeometry(1, 0.19, 6, 16),
     capsule: new THREE.CapsuleGeometry(0.5, 1, 3, 8),
   };
   const mats = new Map();

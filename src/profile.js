@@ -45,7 +45,15 @@ function migrate(saved) {
 function valid(p) {
   if (!isRecord(p) || p.schemaVersion !== VERSION) return false;
   if (!['credits', 'xp', 'games', 'best'].every((k) => counter(p[k]))) return false;
-  if (!Array.isArray(p.history) || !p.history.every(isRecord)) return false;
+  if (
+    !Array.isArray(p.history) ||
+    !p.history.every(
+      (row) =>
+        isRecord(row) &&
+        ['wave', 'kills', 'time', 'reward', 'xp'].every((k) => !(k in row) || Number.isFinite(row[k])),
+    )
+  )
+    return false;
   if (
     !['auto', 'low', 'ultra'].includes(p.quality) ||
     typeof p.sound !== 'boolean' ||
@@ -61,11 +69,13 @@ function valid(p) {
     if (item.upgradeRank !== 0 || typeof item.locked !== 'boolean') return false;
     ids.add(item.itemId);
   }
+  if (Object.entries(parts).some(([id, item]) => item.price === 0 && !ids.has(id))) return false;
   if (!modules.some((m) => m.id === p.moduleId)) return false;
   for (const [kind, entities] of Object.entries(roster)) {
     const owned = kind === 'operator' ? p.unlocked : p.droneIds;
     if (
       !Array.isArray(owned) ||
+      new Set(owned).size !== owned.length ||
       !owned.includes(p[kind + 'Id']) ||
       !owned.every((id) => entities.some((e) => e.id === id))
     )
@@ -105,8 +115,13 @@ export function readProfile(storage, preview = false) {
     if (!valid(profile)) throw Error('schema');
     // Keep an isolated copy even if the first preview visit ends without a game.
     if (preview && raw === null) {
-      raw = JSON.stringify(profile);
-      store.setItem(key, raw);
+      try {
+        raw = JSON.stringify(profile);
+        store.setItem(key, raw);
+      } catch {
+        // A full store must not prevent playing the imported profile in memory.
+        blocked = true;
+      }
     }
   } catch {
     blocked = true;

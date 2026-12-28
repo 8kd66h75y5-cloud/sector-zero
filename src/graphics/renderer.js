@@ -8,7 +8,7 @@ import { createVisuals } from './visuals.js';
 
 export function makeEngine(
   THREE,
-  { host, getPreview, getQuality, onLost, onRestored, overrides, appearance },
+  { host, getPreview, getQuality, getEffects = () => true, onLost, onRestored, overrides, appearance },
 ) {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -32,6 +32,28 @@ export function makeEngine(
   const models = createVisuals(proceduralModels(THREE, primitives), overrides, appearance);
   const view = createCamera(THREE);
   const { camera } = view;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let turntable = null;
+  function frameTurntable(element) {
+    if (element === turntable) return;
+    turntable = element;
+    if (!element) return view.framePreview(null);
+    // Only measure when the panel changes or the viewport resizes. The zoom
+    // controls sit at the top in portrait and at the bottom in landscape.
+    const box = element.getBoundingClientRect();
+    const controls = element.firstElementChild.getBoundingClientRect();
+    const above = controls.top < box.top + box.height / 2;
+    const top = above ? controls.bottom : box.top;
+    const bottom = above ? box.bottom : controls.top;
+    view.framePreview({
+      width: innerWidth,
+      height: innerHeight,
+      centerX: box.left + box.width / 2,
+      centerY: (top + bottom) / 2,
+      availableWidth: Math.max(1, box.width),
+      availableHeight: Math.max(1, bottom - top),
+    });
+  }
   function remove(o) {
     if (!o) return;
     o.removeFromParent();
@@ -106,64 +128,72 @@ export function makeEngine(
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    turntable = undefined;
   }
   window.addEventListener('resize', resize);
   quality();
   function render(r, t, dt) {
     const game = !!r;
+    const effects = getQuality() !== 'low' && !reducedMotion.matches && getEffects();
     yard.visible = game;
     hangar.visible = !game;
     dynamic.visible = game;
     scene.background.set(game ? '#a8b9b8' : '#182833');
     scene.fog.color.set(game ? '#a5b8b8' : '#20313c');
     scene.fog.density = game ? 0.02 : 0.022;
-    hemi.intensity = game ? 2.05 : 1.6;
-    sun.intensity = game ? 3.1 : 2.1;
+    const preview = game ? null : getPreview();
+    hemi.intensity = game ? 2.05 : preview.workshop ? 3.25 : 1.6;
+    sun.intensity = game || preview.workshop ? 3.1 : 2.1;
 
     if (!game) {
-      const { op, mod, showMod, home, orbit } = getPreview();
+      const { op, mod, showMod, home, orbit, zoom, workshop, operatorLook, droneLook } = preview;
+      frameTurntable(preview.turntable ?? null);
+      const soloDrone = workshop ? workshop === 'drone' : showMod;
       if (menuKey !== op.id) {
         remove(menuHero);
-        menuHero = models.create('operator', op);
+        menuHero = models.create('operator', op, operatorLook);
         hangar.add(menuHero);
         menuKey = op.id;
       }
       if (menuModKey !== mod.id) {
         remove(menuModule);
-        menuModule = models.create('drone', mod);
+        menuModule = models.create('drone', mod, droneLook);
         hangar.add(menuModule);
         menuModKey = mod.id;
       }
-      menuHero.visible = !showMod;
-      menuModule.visible = true;
-      menuHero.position.set(0, 0.23, 0);
+      menuHero.visible = !soloDrone;
+      menuModule.visible = workshop !== 'operator';
+      const idle = effects && !workshop ? t : 0;
+      menuHero.position.set(0, 0.23 + Math.sin(idle * 1.7) * 0.014, 0);
       models.animate(menuHero, {
         time: t,
         dt,
         speed: 0,
-        face: (home ? 0.3 : 0) + orbit + Math.sin(t * 0.35) * 0.12,
+        face: (home ? 0.3 : 0) + orbit + Math.sin(idle * 0.35) * 0.12,
         preview: true,
+        look: operatorLook,
+        effects,
       });
-      menuHero.position.y = 0.23 + Math.sin(t * 1.7) * 0.014;
       menuModule.position.set(
-        showMod ? 0 : 0.86,
-        showMod ? 1.4 : 1.75 + Math.sin(t * 2) * 0.07,
-        showMod ? 0 : 0.15,
+        soloDrone ? 0 : home ? 1.48 : 1.34,
+        soloDrone ? 1.4 : 1.75 + Math.sin(idle * 2) * 0.07,
+        soloDrone ? 0 : home ? -0.4 : 0.15,
       );
-      menuModule.scale.setScalar(showMod ? 1.85 : 0.67);
-      models.animate(menuModule, { time: t, dt, preview: true, orbit });
+      menuModule.scale.setScalar(workshop === 'drone' ? 1 : soloDrone ? 1.85 : 0.67);
+      models.animate(menuModule, { time: t, dt, preview: true, orbit, workshop, look: droneLook, effects });
 
-      view.showMenu(home);
+      view.showMenu(home, workshop, zoom);
     } else {
+      frameTurntable(null);
       if (heroKey !== r.op.id) {
         if (hero) remove(hero);
-        hero = models.create('operator', r.op);
+        hero = models.create('operator', r.op, r.operatorLook);
         dynamic.add(hero);
         heroKey = r.op.id;
       }
       if (droneKey !== r.mod.id) {
         if (drone) remove(drone);
-        drone = models.create('drone', r.mod);
+        drone = models.create('drone', r.mod, r.droneLook);
         dynamic.add(drone);
         droneKey = r.mod.id;
       }
@@ -175,14 +205,16 @@ export function makeEngine(
         face: r.face,
         airborne: r.y > 0,
         boosting: r.boost > 0,
+        look: r.operatorLook,
+        effects,
       });
       drone.position.set(
-        r.x + Math.cos(r.face) * 0.86,
-        1.53 + r.y + Math.sin(t * 3) * 0.1,
-        r.z - Math.sin(r.face) * 0.86,
+        r.x + Math.cos(r.face) * 1.28,
+        1.63 + r.y + (effects ? Math.sin(t * 3) * 0.1 : 0),
+        r.z - Math.sin(r.face) * 1.28,
       );
       drone.scale.setScalar(0.58);
-      models.animate(drone, { time: t, dt, preview: false });
+      models.animate(drone, { time: t, dt, preview: false, look: r.droneLook, effects });
       syncMap(
         enemyMeshes,
         r.enemies,

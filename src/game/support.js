@@ -57,7 +57,7 @@ export function updateSupport(r, dt) {
   r.scan = scout && r.droneTime > 0 ? radius : 0;
 }
 
-// A scan attracts visible cells. The existing pickup/repair logic still handles delivery.
+// A scan attracts cells in range. The existing pickup/repair logic still handles delivery.
 export function attract(r, cell, dt) {
   const range = dist(r, cell);
   if (range < 1.6 || range > r.scan) return;

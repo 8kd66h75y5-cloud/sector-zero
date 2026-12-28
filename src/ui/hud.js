@@ -4,6 +4,14 @@ import { obstacles } from '../game/physics.js';
 export function updateHUD(run) {
   if (!run) return;
   let r = run;
+  if (r.droneLook) {
+    const support =
+      r.droneTime > 0
+        ? (r.scan ? 'ПОИСК' : 'БАРЬЕР') + ' ' + Math.ceil(r.droneTime) + ' с'
+        : 'через ' + Math.ceil(r.droneWait) + ' с';
+    const label = r.droneLook.id.toUpperCase() + ' · ' + support;
+    if ($('support').textContent !== label) $('support').textContent = label;
+  }
   $('wave').textContent = 'ВОЛНА ' + r.wave;
   $('goal').textContent = r.cleared + ' / ' + r.quota + ' ОЧИЩЕНО';
   $('phase').textContent = r.mode === 'mission' ? 'ЗАЩИТА СТАНЦИИ / 5 ВОЛН' : 'БЕСКОНЕЧНАЯ ЗАЩИТА';
@@ -34,6 +42,15 @@ export function updateHUD(run) {
   for (const e of r.enemies) c.fillRect(px(e.x) - 1, pz(e.z) - 1, 3, 3);
   c.fillStyle = '#ffe2a1';
   for (const a of r.cells) c.fillRect(px(a.x), pz(a.z), 2, 2);
+  if (r.scan > 0) {
+    c.fillStyle = '#73fff4';
+    for (const a of r.cells)
+      if (Math.hypot(a.x - r.x, a.z - r.z) < r.scan) c.fillRect(px(a.x) - 2, pz(a.z) - 2, 5, 5);
+    c.strokeStyle = '#7edacf';
+    c.beginPath();
+    c.arc(px(r.x), pz(r.z), r.scan * 1.65, 0, TAU);
+    c.stroke();
+  }
   c.fillStyle = '#c9f8ff';
   c.beginPath();
   c.arc(px(r.x), pz(r.z), 3, 0, TAU);

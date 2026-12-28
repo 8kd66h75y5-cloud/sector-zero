@@ -20,7 +20,7 @@ export function makeRun(mode = 'mission', oi = 0, mi = 0) {
     maxhp: op.hp,
     core: 100,
     energy: 100,
-    maxenergy: op.id === 'nomad' ? 125 : 100,
+    maxenergy: op.energy ?? 100,
     wave: 1,
     quota: 0,
     spawned: 0,

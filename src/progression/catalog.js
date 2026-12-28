@@ -139,7 +139,7 @@ function baseStats(kind, u) {
     speed: u.speed,
     defense: 0,
     vision: 100,
-    energy: u.id === 'nomad' ? 125 : 100,
+    energy: u.energy ?? 100,
     capacity: 100,
   };
 }

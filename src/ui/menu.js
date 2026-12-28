@@ -1,3 +1,6 @@
+import { createHQ, inHQ } from './progression.js';
+import { profileLevel } from '../profile.js';
+import { selectUnit, build } from '../progression/catalog.js';
 import { $ } from './dom.js';
 import { operators, modules } from '../game/data.js';
 
@@ -6,16 +9,32 @@ export function createMenu(profile) {
     tab = 'operator',
     selection = 0,
     orbit = 0;
+  const hq = createHQ(profile, () => {
+    orbit = 0;
+  });
   function refresh() {
-    $('rank').textContent = 1 + Math.floor(profile.xp / 100);
+    $('rank').textContent = profileLevel(profile);
     $('credits').textContent = profile.credits;
     $('heroName').textContent = operators[profile.operator].name;
+  }
+  function historyRow(row) {
+    const op = operators.find((x) => x.id === row.operator?.id);
+    const drone = profile.droneIds.find((x) => x === row.drone?.id);
+    const bonus = row.bonus?.first ? ' · Полевой' : row.bonus?.scrap ? ' · +10 металлолома' : '';
+    const details =
+      op && drone
+        ? `<br>${op.name} · ${drone.toUpperCase()} · +${row.xp ?? 0} XP · +${row.reward ?? 0} CR${bonus}`
+        : '';
+    return `<div class="history"><b>${row.win ? 'ЭВАКУАЦИЯ' : 'ОПЕРАЦИЯ ЗАВЕРШЕНА'}</b><br>Волна ${row.wave ?? 0} · ${row.kills ?? 0} очищено · ${row.time ?? 0} сек.${details}</div>`;
   }
   function head(s) {
     return '<div class="screenhead"><h2>' + s + '</h2><button data-page="home">‹ В АНГАР</button></div>';
   }
   function go(p) {
     page = p;
+    const workshop = inHQ(p);
+    $('menu').classList.toggle('headquarters', workshop);
+    if (workshop) hq.open(p);
     selection = tab === 'operator' ? profile.operator : profile.module;
     orbit = 0;
     $('home').classList.toggle('hidden', p !== 'home');
@@ -24,6 +43,7 @@ export function createMenu(profile) {
   }
   function renderMenu() {
     if (page === 'home') return;
+    if (inHQ(page)) return hq.render();
     let h = '';
     if (page === 'play') {
       h =
@@ -33,6 +53,7 @@ export function createMenu(profile) {
     if (page === 'gear') {
       let items = tab === 'operator' ? operators : modules,
         g = items[selection] || items[0],
+        stats = tab === 'operator' ? build(profile, tab, g.id).stats : null,
         active = (tab === 'operator' ? profile.operator : profile.module) === selection;
       h =
         head('ЭКИПИРОВКА') +
@@ -66,9 +87,9 @@ export function createMenu(profile) {
         '</p>' +
         (tab === 'operator'
           ? '<div class="statline"><span>Прочность</span><b>' +
-            g.hp +
+            Math.ceil(stats.hp) +
             '</b></div><div class="statline"><span>Мобильность</span><b>' +
-            g.speed.toFixed(1) +
+            stats.speed.toFixed(1) +
             '</b></div>'
           : '<div class="statline"><span>Сила</span><b>' +
             g.power +
@@ -84,8 +105,9 @@ export function createMenu(profile) {
     if (page === 'profile') {
       h =
         head('ЛИЧНОЕ ДЕЛО') +
+        '<div class="rail profileLinks"><button data-page="hq">Сборка и инвентарь</button><button data-page="rewards">Награды</button></div>' +
         '<div class="statsgrid"><div class="panel"><div class="eyebrow">ПРОГРЕСС АККАУНТА</div><h3>РАНГ ' +
-        (1 + Math.floor(profile.xp / 100)) +
+        profileLevel(profile) +
         '</h3><div class="statline">Опыт <b>' +
         profile.xp +
         ' XP</b></div><div class="statline">Кредиты <b>' +
@@ -96,21 +118,7 @@ export function createMenu(profile) {
         profile.games +
         '</b></div></div><div class="panel"><div class="eyebrow">ИСТОРИЯ ОПЕРАЦИЙ</div>' +
         (profile.history.length
-          ? profile.history
-              .slice(0, 15)
-              .map(
-                (v) =>
-                  '<div class="history"><b>' +
-                  (v.win ? 'ЭВАКУАЦИЯ' : 'ОПЕРАЦИЯ ЗАВЕРШЕНА') +
-                  '</b><br>Волна ' +
-                  Number(v.wave || 0) +
-                  ' · ' +
-                  Number(v.kills || 0) +
-                  ' очищено · ' +
-                  Number(v.time || 0) +
-                  ' сек.</div>',
-              )
-              .join('')
+          ? profile.history.slice(0, 15).map(historyRow).join('')
           : '<p>История пока пуста.</p>') +
         '</div></div>';
     }
@@ -122,7 +130,9 @@ export function createMenu(profile) {
         (names[profile.quality] || 'БАЛАНС') +
         '</button></div><div class="setting">Звук<button data-sound="1">' +
         (profile.sound ? 'ВКЛ' : 'ВЫКЛ') +
-        '</button></div><p>Левый стик — движение. Свайп справа — камера. Удерживай «Импульс», когда заражённые рядом. Собирай энергоячейки для восстановления станции.</p><p class="muted">ПК: WASD, мышь, F — импульс, пробел — прыжок, Shift — рывок. Для телефона рекомендуем горизонтальный режим.</p><a href="./legacy-03.html">Открыть архив предыдущей версии</a></div>';
+        '</button></div><div class="setting">Анимация деталей<button data-effects="1">' +
+        (profile.effects ? 'ВКЛ' : 'ВЫКЛ') +
+        '</button></div><p>Левый стик — движение. Свайп справа — камера. Удерживай «Импульс», когда заражённые рядом. Собирай энергоячейки для восстановления станции.</p><p class="muted">ПК: WASD, мышь, F — импульс, пробел — прыжок, Shift — рывок. Дрон работает автоматически. Для телефона рекомендуем горизонтальный режим.</p><a href="./legacy-03.html">Открыть архив предыдущей версии</a></div>';
     }
     $('sub').innerHTML = h;
   }
@@ -133,7 +143,19 @@ export function createMenu(profile) {
       op = operators[oi] || operators[0],
       mod = modules[mi] || modules[0],
       showMod = page === 'gear' && tab === 'module';
-    return { op, mod, showMod, home: page === 'home', orbit };
+    const operatorLook = profile.units.operator[op.id],
+      droneLook = profile.units.drone[profile.droneId];
+    return {
+      op,
+      mod,
+      showMod,
+      home: page === 'home',
+      orbit,
+      zoom: 1,
+      operatorLook: { id: op.id, ...operatorLook },
+      droneLook: { id: profile.droneId, ...droneLook },
+      ...(inHQ(page) ? hq.preview() : {}),
+    };
   }
   function selectTab(value) {
     tab = value;
@@ -145,11 +167,24 @@ export function createMenu(profile) {
     renderMenu();
   }
   function equip() {
-    if (tab === 'operator') profile.operator = selection;
-    else profile.module = selection;
+    if (tab === 'operator') return selectUnit(profile, 'operator', operators[selection].id);
+    profile.module = selection;
+    profile.moduleId = modules[selection].id;
+    return true;
   }
   function rotate(dx) {
-    if (page === 'home' || page === 'gear') orbit += dx;
+    if (page === 'home' || page === 'gear' || inHQ(page)) orbit += dx;
   }
-  return { getPreview, go, refresh, renderMenu, selectTab, select, equip, rotate };
+  return {
+    staticPanel: () => inHQ(page) && hq.staticPanel(),
+    handleHQ: (action, value) => inHQ(page) && hq.handle(action, value),
+    getPreview,
+    go,
+    refresh,
+    renderMenu,
+    selectTab,
+    select,
+    equip,
+    rotate,
+  };
 }
