@@ -1,0 +1,167 @@
+import { operators } from '../game/data.js';
+
+export const level = (xp) => Math.min(30, 1 + Math.floor(xp / 100));
+export const drones = [
+  {
+    id: 'scout',
+    name: 'SCOUT',
+    desc: 'Разведка. Сканирует карту и притягивает ячейки.',
+    defense: 90,
+    speed: 130,
+    autonomy: 100,
+    vision: 140,
+    cargo: 75,
+  },
+  {
+    id: 'bastion',
+    name: 'BASTION',
+    desc: 'Защита. Включает временный барьер при сближении с врагом. Пройди 5-ю волну.',
+    defense: 150,
+    speed: 75,
+    autonomy: 105,
+    vision: 85,
+    cargo: 100,
+  },
+];
+export const roster = { operator: operators, drone: drones };
+export const slots = {
+  operator: { helmet: 'Шлем', pack: 'Рюкзак' },
+  drone: { frame: 'Корпус', rotor: 'Роторы' },
+};
+export const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный', 'Мифический'];
+// Each ID also selects the corresponding visual attachment. null price = milestone only.
+export const parts = {
+  'field-mk2': {
+    slot: 'helmet',
+    name: 'Field MK2',
+    rarity: 1,
+    price: 0,
+    load: 25,
+    flat: { defense: 12 },
+    percent: { speed: -3 },
+  },
+  'scout-helm': { slot: 'helmet', name: 'Scout', rarity: 2, price: 90, load: 15, percent: { vision: 15 } },
+  'scout-pack': { slot: 'pack', name: 'Scout pack', rarity: 0, price: null, load: 15, flat: { capacity: 6 } },
+  'energy-pack': {
+    slot: 'pack',
+    name: 'Energy pack',
+    rarity: 2,
+    price: 110,
+    load: 26,
+    percent: { energy: 15 },
+  },
+  'scout-frame': {
+    slot: 'frame',
+    name: 'Scout Frame',
+    rarity: 0,
+    price: 40,
+    load: 20,
+    percent: { speed: 10, defense: -5 },
+  },
+  'bastion-frame': {
+    slot: 'frame',
+    name: 'Bastion Frame',
+    rarity: 2,
+    price: 100,
+    load: 75,
+    only: 'bastion',
+    percent: { defense: 25, speed: -10 },
+  },
+  'rotor-r2': {
+    slot: 'rotor',
+    name: 'Rotor R2',
+    rarity: 1,
+    price: 0,
+    load: 20,
+    percent: { speed: 12, autonomy: -5 },
+  },
+  turbine: { slot: 'rotor', name: 'Turbine', rarity: 3, price: 150, load: 28, percent: { speed: 22 } },
+};
+export function ownsPart(p, itemId) {
+  return p.inventory.some((x) => x.itemId === itemId);
+}
+export function addPart(p, itemId) {
+  if (!Object.hasOwn(parts, itemId) || ownsPart(p, itemId)) return false;
+  p.inventory.push({ itemId, upgradeRank: 0, locked: false });
+  return true;
+}
+export function owns(p, kind, id) {
+  return (kind === 'operator' ? p.unlocked : p.droneIds).includes(id);
+}
+export function selectUnit(p, kind, id) {
+  const index = roster[kind].findIndex((x) => x.id === id);
+  if (index < 0 || !owns(p, kind, id)) return false;
+  p[kind + 'Id'] = id;
+  if (kind === 'operator') p.operator = index;
+  return true;
+}
+export function purchase(p, id) {
+  const item = parts[id];
+  if (!Number.isInteger(item?.price) || p.credits < item.price || ownsPart(p, id)) return false;
+  p.credits -= item.price;
+  addPart(p, id);
+  return true;
+}
+export function checkLoadout(kind, id, loadout) {
+  let load = 0,
+    capacity = 100,
+    error = '';
+  for (const [slot, key] of Object.entries(loadout)) {
+    const part = typeof key === 'string' ? parts[key] : null;
+    if (!Object.hasOwn(slots[kind], slot) || part?.slot !== slot)
+      return { load, capacity, error: 'Неверный слот' };
+    if (part.only && part.only !== id) error = 'Только для ' + part.only.toUpperCase();
+    load += part.load;
+    capacity += part.flat?.capacity || 0;
+  }
+  if (load > capacity) error = 'Перегрузка на ' + (load - capacity);
+  return { load, capacity, error };
+}
+export function equipPart(p, kind, id, slot, key) {
+  const unit = p.units[kind]?.[id];
+  if (!unit || !owns(p, kind, id) || !Object.hasOwn(slots[kind], slot)) return false;
+  const next = { ...unit.loadout };
+  if (key === null) delete next[slot];
+  else if (ownsPart(p, key) && parts[key]?.slot === slot) next[slot] = key;
+  else return false;
+  if (checkLoadout(kind, id, next).error) return false;
+  unit.loadout = next;
+  return true;
+}
+
+function baseStats(kind, u) {
+  if (kind === 'drone') {
+    const { defense, speed, autonomy, vision, cargo } = u;
+    return { defense, speed, autonomy, vision, cargo };
+  }
+  return {
+    hp: u.hp,
+    speed: u.speed,
+    defense: 0,
+    vision: 100,
+    energy: u.energy ?? 100,
+    capacity: 100,
+  };
+}
+// Preview and deployment use one calculation. Never modify catalog values.
+export function build(p, kind, id, unit = p.units[kind][id]) {
+  const base = baseStats(
+    kind,
+    roster[kind].find((x) => x.id === id),
+  );
+  const stats = {},
+    limited = [];
+  const effects = Object.values(unit.loadout).map((key) => parts[key]);
+  for (const [key, value] of Object.entries(base)) {
+    let flat = 0,
+      percent = 0;
+    for (const effect of effects) {
+      flat += effect.flat?.[key] ?? 0;
+      percent += effect.percent?.[key] ?? 0;
+    }
+    const raw = ((value + flat) * (100 + percent)) / 100;
+    stats[key] = Math.max(0, Math.min(key === 'speed' ? value * 1.4 : Infinity, raw));
+    if (stats[key] !== raw) limited.push(key);
+  }
+  return { base, stats, limited };
+}
