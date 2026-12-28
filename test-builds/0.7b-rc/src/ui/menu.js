@@ -1,0 +1,194 @@
+import { createHQ, inHQ } from './progression.js';
+import { profileLevel } from '../profile.js';
+import { selectUnit, build, appearance } from '../progression/catalog.js';
+import { $ } from './dom.js';
+import { operators, modules } from '../game/data.js';
+
+export function createMenu(profile) {
+  let page = 'home',
+    tab = 'operator',
+    selection = 0,
+    orbit = 0;
+  const hq = createHQ(profile, () => {
+    orbit = 0;
+  });
+  let looks;
+  function refresh() {
+    looks = Object.fromEntries(
+      operators.map((o) => [o.id, appearance(profile, o.id, profile.units.operator[o.id])]),
+    );
+    looks.drone = appearance(profile, profile.droneId, profile.units.drone[profile.droneId]);
+    $('rank').textContent = profileLevel(profile);
+    $('credits').textContent = profile.credits;
+    $('heroName').textContent = operators[profile.operator].name;
+  }
+  function historyRow(row) {
+    const op = operators.find((x) => x.id === row.operator?.id);
+    const drone = profile.droneIds.find((x) => x === row.drone?.id);
+    const bonus = row.bonus?.first ? ' · Полевой' : row.bonus?.scrap ? ' · +10 металлолома' : '';
+    const details =
+      op && drone
+        ? `<br>${op.name} · ${drone.toUpperCase()} · +${row.xp ?? 0} XP · +${row.reward ?? 0} CR${bonus}`
+        : '';
+    return `<div class="history"><b>${row.win ? 'ЭВАКУАЦИЯ' : 'ОПЕРАЦИЯ ЗАВЕРШЕНА'}</b><br>Волна ${row.wave ?? 0} · ${row.kills ?? 0} очищено · ${row.time ?? 0} сек.${details}</div>`;
+  }
+  function head(s) {
+    return '<div class="screenhead"><h2>' + s + '</h2><button data-page="home">‹ В АНГАР</button></div>';
+  }
+  function go(p) {
+    page = p;
+    const workshop = inHQ(p);
+    $('menu').classList.toggle('headquarters', workshop);
+    if (workshop) hq.open(p);
+    selection = tab === 'operator' ? profile.operator : profile.module;
+    orbit = 0;
+    $('home').classList.toggle('hidden', p !== 'home');
+    $('sub').classList.toggle('hidden', p === 'home');
+    renderMenu();
+  }
+  function renderMenu() {
+    if (page === 'home') return;
+    if (inHQ(page)) return hq.render();
+    let h = '';
+    if (page === 'play') {
+      h =
+        head('ВЫБОР ОПЕРАЦИИ') +
+        '<div class="modegrid"><div class="panel mode" data-no="01"><div class="eyebrow">ОСНОВНАЯ МИССИЯ</div><h3>ПОСЛЕДНИЙ РЕАКТОР</h3><p>Пять волн. Защити станцию, собирай энергию и выбирай улучшения между волнами.</p><button class="primary" data-start="mission">НАЧАТЬ ОПЕРАЦИЮ ↗</button></div><div class="panel mode" data-no="∞"><div class="eyebrow">ВЫЖИВАНИЕ</div><h3>БЕСКОНЕЧНЫЙ СЕКТОР</h3><p>Неограниченные волны, новые аномалии и развитие снаряжения в каждом заходе.</p><button class="primary" data-start="endless">НАЧАТЬ ВЫЖИВАНИЕ ↗</button></div></div>';
+    }
+    if (page === 'gear') {
+      let items = tab === 'operator' ? operators : modules,
+        g = items[selection] || items[0],
+        stats = tab === 'operator' ? build(profile, tab, g.id).stats : null,
+        active = (tab === 'operator' ? profile.operator : profile.module) === selection;
+      h =
+        head('ЭКИПИРОВКА') +
+        '<div class="tabs"><button data-tab="operator" class="' +
+        (tab === 'operator' ? 'selected' : '') +
+        '">ОПЕРАТОРЫ</button><button data-tab="module" class="' +
+        (tab === 'module' ? 'selected' : '') +
+        '">МОДУЛИ</button></div><div class="columns"><div class="panel list">' +
+        items
+          .map(
+            (v, i) =>
+              '<button data-select="' +
+              i +
+              '" class="' +
+              (i === selection ? 'selected' : '') +
+              '"><span class="swatch" style="--sw:' +
+              v.color +
+              '"></span><span><b>' +
+              v.name +
+              '</b><br><span class="muted">' +
+              v.role +
+              '</span></span></button>',
+          )
+          .join('') +
+        '</div><div class="previewNote">СВАЙП — ПОВЕРНУТЬ МОДЕЛЬ</div><div class="panel detail"><div class="eyebrow">' +
+        g.role +
+        '</div><h3>' +
+        g.name +
+        '</h3><p>' +
+        g.desc +
+        '</p>' +
+        (tab === 'operator'
+          ? '<div class="statline"><span>Прочность</span><b>' +
+            Math.ceil(stats.hp) +
+            '</b></div><div class="statline"><span>Мобильность</span><b>' +
+            stats.speed.toFixed(1) +
+            '</b></div>'
+          : '<div class="statline"><span>Сила</span><b>' +
+            g.power +
+            '</b></div><div class="statline"><span>Темп</span><b>' +
+            Math.round((1 / g.rate) * 60) +
+            '</b></div>') +
+        '<button class="primary" data-equip="1" ' +
+        (active ? 'disabled' : '') +
+        '>' +
+        (active ? 'ЭКИПИРОВАНО' : 'ВЫБРАТЬ') +
+        '</button></div></div>';
+    }
+    if (page === 'profile') {
+      h =
+        head('ЛИЧНОЕ ДЕЛО') +
+        '<div class="rail profileLinks"><button data-page="hq">Сборка и инвентарь</button><button data-page="rewards">Награды</button></div>' +
+        '<div class="statsgrid"><div class="panel"><div class="eyebrow">ПРОГРЕСС АККАУНТА</div><h3>РАНГ ' +
+        profileLevel(profile) +
+        '</h3><div class="statline">Опыт <b>' +
+        profile.xp +
+        ' XP</b></div><div class="statline">Кредиты <b>' +
+        profile.credits +
+        '</b></div><div class="statline">Лучшая волна <b>' +
+        profile.best +
+        '</b></div><div class="statline">Операции <b>' +
+        profile.games +
+        '</b></div></div><div class="panel"><div class="eyebrow">ИСТОРИЯ ОПЕРАЦИЙ</div>' +
+        (profile.history.length
+          ? profile.history.slice(0, 15).map(historyRow).join('')
+          : '<p>История пока пуста.</p>') +
+        '</div></div>';
+    }
+    if (page === 'settings') {
+      let names = { low: 'ЭКО', auto: 'АВТО', ultra: 'УЛЬТРА' };
+      h =
+        head('НАСТРОЙКИ') +
+        '<div class="panel" style="max-width:520px"><div class="setting">Графика<button data-quality="1">' +
+        (names[profile.quality] || 'БАЛАНС') +
+        '</button></div><div class="setting">Звук<button data-sound="1">' +
+        (profile.sound ? 'ВКЛ' : 'ВЫКЛ') +
+        '</button></div><div class="setting">Анимация деталей<button data-effects="1">' +
+        (profile.effects ? 'ВКЛ' : 'ВЫКЛ') +
+        '</button></div><p>В режиме «Авто» разрешение, тени и детализация зависят от частоты кадров.</p><p>Левый стик — движение. Свайп справа — камера. Удерживай «Импульс», когда заражённые рядом. Собирай энергоячейки для восстановления станции.</p><p class="muted">ПК: WASD, мышь, F — импульс, пробел — прыжок, Shift — рывок. Дрон работает автоматически. Для телефона рекомендуем горизонтальный режим.</p><a href="../../legacy-03.html">Открыть архив предыдущей версии</a></div>';
+    }
+    $('sub').innerHTML = h;
+  }
+
+  function getPreview() {
+    let oi = page === 'gear' && tab === 'operator' ? selection : profile.operator,
+      mi = page === 'gear' && tab === 'module' ? selection : profile.module,
+      op = operators[oi] || operators[0],
+      mod = modules[mi] || modules[0],
+      showMod = page === 'gear' && tab === 'module';
+
+    return {
+      op,
+      mod,
+      showMod,
+      home: page === 'home',
+      orbit,
+      zoom: 1,
+      operatorLook: looks[op.id],
+      droneLook: looks.drone,
+      ...(inHQ(page) ? hq.preview() : {}),
+    };
+  }
+  function selectTab(value) {
+    tab = value;
+    selection = tab === 'operator' ? profile.operator : profile.module;
+    renderMenu();
+  }
+  function select(index) {
+    selection = index;
+    renderMenu();
+  }
+  function equip() {
+    if (tab === 'operator') return selectUnit(profile, 'operator', operators[selection].id);
+    profile.module = selection;
+    profile.moduleId = modules[selection].id;
+    return true;
+  }
+  function rotate(dx) {
+    if (page === 'home' || page === 'gear' || inHQ(page)) orbit += dx;
+  }
+  return {
+    staticPanel: () => inHQ(page) && hq.staticPanel(),
+    handleHQ: (action, value) => inHQ(page) && hq.handle(action, value),
+    getPreview,
+    go,
+    refresh,
+    renderMenu,
+    selectTab,
+    select,
+    equip,
+    rotate,
+  };
+}
