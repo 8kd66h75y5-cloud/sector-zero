@@ -87,7 +87,7 @@ class Hotfix(unittest.TestCase):
             let camera;
             renderer.render=(_,c)=>camera=c;
             try {
-                for (const [x,z] of [[-15,-15.43],[-10.57,-15.1],[27.55,3],[8,-7.48]]) {
+                for (const [x,z] of [[-15,-15.43],[-10.57,-15.1],[27.55,3],[8,-7.48],[41.55,18],[-29,-22.43],[23.55,16],[31,8],[6.04,21]]) {
                     engine.render(null,0,.016);
                     run.x=x; run.z=z;
                     for(let i=0;i<80;i++){
@@ -379,7 +379,7 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_preview_profile_isolation(self):
-        for version in ('0.6a', '0.7a'):
+        for version in ('0.6a', '0.7a', '0.7b'):
             with self.subTest(version=version):
                 self.check_preview(version)
 
@@ -544,9 +544,38 @@ class Hotfix(unittest.TestCase):
         self.assertEqual(self.ev("({...engine.renderer.info.memory})"),before)
         self.assertNotIn("helmet",self.ev("profile.units.operator.vanguard.loadout"))
 
+    def test_adaptive_world_and_crowd_budget(self):
+        report=self.ev("""()=>{
+            const old=profile.quality, renderer=engine.renderer;
+            try {
+                profile.quality='auto';engine.quality();
+                const high=renderer.getPixelRatio();
+                for(let i=0;i<100;i++)engine.adapt(.05);
+                const low=renderer.getPixelRatio();
+                const shadows=renderer.shadowMap.enabled;
+                run.enemies=Array.from({length:12},(_,i)=>({
+                    id:i+1,kind:['heavy','boss','walker','runner'][i%4],x:i%4-2,z:-1-Math.floor(i/4),
+                    hp:4,walk:0,offset:0,slow:0,hit:0,face:0
+                }));
+                engine.render(run,0,.016);
+                const calls=renderer.info.render.calls;
+                const visible=renderer.info.render.triangles;
+                for(const e of run.enemies)e.z=32;
+                engine.render(run,0,.016);
+                const culled=renderer.info.render.triangles;
+                for(let i=0;i<900;i++)engine.adapt(1/60);
+                return {high,low,shadows,calls,visible,culled,recovered:renderer.getPixelRatio()};
+            } finally {profile.quality=old;engine.quality()}
+        }""")
+        self.assertLess(report['low'],report['high'])
+        self.assertFalse(report['shadows'])
+        self.assertEqual(report['recovered'],report['high'])
+        self.assertLess(report['calls'],190)
+        self.assertLess(report['culled'],report['visible']-10000)
+
     def test_release_label(self):
-        self.assertIn("0.7A", self.page.title())
-        self.assertIn("0.7A", self.ev("$('boot').textContent"))
+        self.assertIn("0.7B", self.page.title())
+        self.assertIn("0.7B", self.ev("$('boot').textContent"))
 
 
     def test_large_enemies_can_attack_near_wall(self):
