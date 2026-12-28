@@ -1,16 +1,15 @@
 import { dist } from '../math.js';
-import { build, addPart } from '../progression/catalog.js';
+import { build, addPart, appearance } from '../progression/catalog.js';
 
-function snapshot(id, unit) {
-  return { id, loadout: { ...unit.loadout } };
-}
 export function prepareRun(r, p) {
   const id = r.op.id,
     drone = p.droneId;
-  r.operatorLook = snapshot(id, p.units.operator[id]);
-  r.droneLook = snapshot(drone, p.units.drone[drone]);
+  r.operatorLook = appearance(p, id, p.units.operator[id]);
+  r.droneLook = appearance(p, drone, p.units.drone[drone]);
   r.stats = build(p, 'operator', id).stats;
   r.droneStats = build(p, 'drone', drone).stats;
+  r.hp = r.maxhp = r.stats.hp;
+  r.cellsCollected = 0;
   r.energy = r.maxenergy = r.stats.energy;
   r.damageScale = 100 / (100 + r.stats.defense);
   r.droneTime = r.droneWait = r.scan = 0;
@@ -36,6 +35,20 @@ export function completeProgress(p, r, xp) {
     }
     p.progress.fieldRewards++;
   }
+  if (r.clearedWave >= 15) {
+    bonus.aurora = addPart(p, 'aurora');
+    if (bonus.aurora) bonus.credits += 300;
+    else p.materials.scrap += 30;
+  }
+  const collected = {
+    scrap: r.cellsCollected * 2,
+    circuits: r.clearedWave * 2,
+    polymer: r.cellsCollected,
+    crystal: Math.floor(r.clearedWave / 5),
+  };
+  for (const [key, n] of Object.entries(collected)) p.materials[key] += n;
+  collected.scrap += bonus.scrap + (bonus.aurora === false ? 30 : 0);
+  bonus.collected = collected;
   return bonus;
 }
 
@@ -48,7 +61,7 @@ export function updateSupport(r, dt) {
   if (!r.droneWait) {
     r.droneWait = 0.25;
     if (scout || r.enemies.some((e) => dist(r, e) < radius)) {
-      r.droneTime = (3 * d.autonomy) / 100;
+      r.droneTime = (3 * d.autonomy * d.energy) / 10000;
       r.droneWait = (8 * 100) / d.speed;
     }
   }

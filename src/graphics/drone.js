@@ -1,5 +1,5 @@
 import { TAU } from '../math.js';
-import { attachment } from './attachments.js';
+import { attachment, rankMarker } from './attachments.js';
 
 // Module ID still selects the original pulse emitter. The class chassis and
 // the replaceable parts are independent of that choice and each other.
@@ -78,13 +78,40 @@ export function droneModel(THREE, { mat, mesh, box }, definition, initialLook) {
       };
   });
 
-  mesh(body, 'sphere', 0, 0, 0.24, 0.21, 0.17, 0.13, light);
+  const battery = attachment(THREE, body, 'battery', (g, id) => {
+    if (id !== 'cell-a2') return;
+    for (const i of [-1, 1]) {
+      box(g, i * 0.122, -0.28, 0, 0.212, 0.223, 0.45, steel);
+      box(g, i * 0.122, -0.28, 0.226, 0.137, 0.054, 0.017, light);
+    }
+  });
+  const sensor = attachment(THREE, body, 'sensor', (g, id) => {
+    if (id !== 'trio') return;
+    box(g, 0, 0.197, 0.276, 0.45, 0.11, 0.12, metal);
+    for (const i of [-1, 0, 1]) mesh(g, 'sphere', i * 0.145, 0.2, 0.342, 0.048, 0.043, 0.048, cyan);
+  });
+  const core = attachment(THREE, body, 'core', (g, id) => {
+    if (id === 'aurora') {
+      mesh(g, 'facet', 0, 0.01, 0.36, 0.19, 0.16, 0.15, amber);
+      mesh(g, 'facet', 0, 0.01, 0.46, 0.08, 0.08, 0.07, light);
+    } else mesh(g, 'sphere', 0, 0, 0.24, 0.21, 0.17, 0.13, light);
+  });
+  const marks = [
+    rankMarker(THREE, { mat, box }, body, 'rotor', 0, 0.29, -0.13, 0.77),
+    rankMarker(THREE, { mat, box }, body, 'sensor', 0, 0.27, 0.32, 0.62),
+    rankMarker(THREE, { mat, box }, body, 'battery', 0, -0.3, 0.24, 0.7),
+    rankMarker(THREE, { mat, box }, body, 'core', 0, -0.1, 0.44, 0.7),
+  ];
 
   function sync(look, time) {
     const gear = look?.loadout;
     chassis(look?.id);
     frame(gear?.frame);
     rotor(gear?.rotor, time);
+    core(gear?.core);
+    battery(gear?.battery);
+    sensor(gear?.sensor);
+    for (const mark of marks) mark(look);
   }
   sync(initialLook, 0);
   return {

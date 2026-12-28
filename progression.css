@@ -320,3 +320,144 @@
     display: none;
   }
 }
+
+/* Technology and workshop */
+.resources {
+  background: #101719;
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 8px 12px;
+  justify-content: space-between;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.resources b {
+  color: var(--ink);
+  margin-left: 3px;
+}
+.lab {
+  display: grid;
+  grid-template-columns: minmax(170px, 32%) 1fr;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+}
+.lab.study {
+  grid-template-columns: minmax(0, 1.9fr) minmax(190px, 1fr);
+}
+.headquarters .lab .panel {
+  background: #152023;
+}
+.headquarters .techTree {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(125px, 1fr));
+  align-items: start;
+  gap: 8px;
+  touch-action: pan-x pan-y;
+  padding-top: 0;
+}
+.path h4 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  min-height: 42px;
+  display: grid;
+  align-items: center;
+  text-align: center;
+  background: #152023;
+  color: var(--accent);
+  z-index: 1;
+}
+.path button {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+  position: relative;
+}
+.path button:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 10px;
+  bottom: -11px;
+  width: 2px;
+  background: #627b80;
+}
+.path .later:not(.on) {
+  color: #adb8bc;
+  background: #1a2427;
+}
+.headquarters .learned {
+  color: #a8d4b5;
+}
+.headquarters .blocked {
+  color: #e2b66a;
+}
+.toolTitle,
+.bill,
+.workCommand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.toolTitle {
+  justify-content: space-between;
+}
+.bill {
+  margin-bottom: 8px;
+}
+.bill span {
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #263336;
+}
+.workCommand {
+  margin: 8px 0;
+}
+.workCommand p {
+  flex-basis: 100%;
+}
+.headquarters .lab button {
+  min-height: 44px;
+}
+.headquarters .workDetail button {
+  margin: 3px 0;
+}
+.headquarters .recipeList {
+  padding-top: 4px;
+}
+.headquarters .workDetail {
+  scroll-padding-bottom: 12px;
+}
+@media (max-width: 760px) {
+  .crew {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  .lab,
+  .lab.study {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 41%) minmax(0, 1fr);
+  }
+  .headquarters .techTree {
+    grid-template-columns: repeat(3, minmax(102px, 1fr));
+  }
+  .resources {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .headquarters .recipeList {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .hqNav nav {
+    scroll-snap-type: x proximity;
+  }
+  .hqNav nav button {
+    scroll-snap-align: start;
+  }
+}

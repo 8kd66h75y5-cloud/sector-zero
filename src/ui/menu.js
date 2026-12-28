@@ -1,6 +1,6 @@
 import { createHQ, inHQ } from './progression.js';
 import { profileLevel } from '../profile.js';
-import { selectUnit, build } from '../progression/catalog.js';
+import { selectUnit, build, appearance } from '../progression/catalog.js';
 import { $ } from './dom.js';
 import { operators, modules } from '../game/data.js';
 
@@ -12,7 +12,12 @@ export function createMenu(profile) {
   const hq = createHQ(profile, () => {
     orbit = 0;
   });
+  let looks;
   function refresh() {
+    looks = Object.fromEntries(
+      operators.map((o) => [o.id, appearance(profile, o.id, profile.units.operator[o.id])]),
+    );
+    looks.drone = appearance(profile, profile.droneId, profile.units.drone[profile.droneId]);
     $('rank').textContent = profileLevel(profile);
     $('credits').textContent = profile.credits;
     $('heroName').textContent = operators[profile.operator].name;
@@ -143,8 +148,7 @@ export function createMenu(profile) {
       op = operators[oi] || operators[0],
       mod = modules[mi] || modules[0],
       showMod = page === 'gear' && tab === 'module';
-    const operatorLook = profile.units.operator[op.id],
-      droneLook = profile.units.drone[profile.droneId];
+
     return {
       op,
       mod,
@@ -152,8 +156,8 @@ export function createMenu(profile) {
       home: page === 'home',
       orbit,
       zoom: 1,
-      operatorLook: { id: op.id, ...operatorLook },
-      droneLook: { id: profile.droneId, ...droneLook },
+      operatorLook: looks[op.id],
+      droneLook: looks.drone,
       ...(inHQ(page) ? hq.preview() : {}),
     };
   }

@@ -1,7 +1,11 @@
+import { createWorkshop } from './workshop.js';
+import { recipes } from '../progression/technology.js';
 import { $ } from './dom.js';
 import { clamp } from '../math.js';
 import {
   level,
+  appearance,
+  rankOf,
   ownsPart,
   roster,
   slots,
@@ -14,7 +18,7 @@ import {
   purchase,
   rarities,
 } from '../progression/catalog.js';
-const sections = { hq: 'Сборка', rewards: 'Награды' };
+const sections = { hq: 'Сборка', techTree: 'Технологии', workshop: 'Мастерская', rewards: 'Награды' };
 export const inHQ = (page) => Object.hasOwn(sections, page);
 const names = {
   hp: 'Прочность',
@@ -53,7 +57,9 @@ function ledger(p) {
   <h3>Полевой контейнер</h3>
   <p>Пройди пятую волну в миссии или выживании. Награда зачисляется автоматически при подведении итогов.</p>
   <article><b>${count ? '✓ Получено' : 'Первое прохождение'}</b><p>Рюкзак Scout pack · +100 CR</p>Открывает дрона BASTION</article>
-  <article><b>Каждое следующее прохождение</b><p>+10 металлолома</p></article>
+  <article><b>Материалы</b><p>За каждую единицу заряда ячейки — 2 металлолома и 1 полимер. За пройденную волну — 2 схемы. За каждую пятую волну — 1 кристалл.</p></article>
+  <article><b>Пройти волну 15 в выживании</b><p>При первом прохождении — ядро Aurora и 300 CR. При повторном — 30 металлолома.</p></article>
+  <article><b>Каждое следующее прохождение 5-й волны</b><p>+10 металлолома</p></article>
   <div class="kicker">В наличии · ${p.credits} CR · ${p.materials.scrap} металлолома</div>
   ${button('section', 'hq', 'К сборке', false, false, 'primary')}</section>`;
 }
@@ -66,10 +72,16 @@ function itemPanel(p, kind, id, unit, slot, key, locked) {
   else delete preview.loadout[slot];
   const item = parts[chosen],
     owned = !item || ownsPart(p, chosen);
-  const { load, capacity, error } = checkLoadout(kind, id, preview.loadout);
-  const label = (k) => (!k ? 'Базовая часть' : parts[k].name);
+  const { load, capacity, error } = checkLoadout(kind, id, preview.loadout, p);
+  const label = (k) => (!k ? 'Базовая часть' : parts[k].name + (rankOf(p, k) ? ' +' + rankOf(p, k) : ''));
   const price = (k) =>
-    !k || ownsPart(p, k) ? 'Инвентарь' : parts[k].price === null ? 'Награда' : parts[k].price + ' CR';
+    !k || ownsPart(p, k)
+      ? 'Инвентарь'
+      : recipes[k]?.craft
+        ? 'Мастерская'
+        : parts[k].price === null
+          ? 'Награда'
+          : parts[k].price + ' CR';
   const left = `<div class="rail">${join(Object.keys(slots[kind]), (s) => button('slot', s, slots[kind][s], slot === s))}</div>
     ${join(['', ...options], (k) => button('part', k, `<b>${label(k)} ${stock === k ? '✓' : ''}</b><small>${price(k)}</small>`, chosen === k, false, 'part wide'))}
     <p>${roster[kind].find((x) => x.id === id).desc}</p>`;
@@ -87,22 +99,25 @@ function itemPanel(p, kind, id, unit, slot, key, locked) {
             locked || !!error || chosen === stock,
             'primary',
           )
-        : item.price === null
-          ? button('section', 'rewards', 'К наградам')
-          : button(
-              'buy',
-              chosen,
-              'Купить · ' + item.price + ' CR',
-              false,
-              locked || !!error || p.credits < item.price,
-              'primary',
-            )
+        : recipes[chosen]?.craft
+          ? button('manage', chosen, 'В мастерскую')
+          : item.price === null
+            ? button('section', 'rewards', 'К наградам')
+            : button(
+                'buy',
+                chosen,
+                'Купить · ' + item.price + ' CR',
+                false,
+                locked || !!error || p.credits < item.price,
+                'primary',
+              )
     }
-    ${chosen !== stock ? button('cancel', '', 'Отмена') : ''}</div>`;
+    ${chosen !== stock ? button('cancel', '', 'Отмена') : ''}</div>${owned && recipes[chosen] ? button('manage', chosen, 'В мастерскую', false, false, 'wide') : ''}`;
   return { left, right, preview };
 }
 
 export function createHQ(p, resetOrbit) {
+  const lab = createWorkshop(p, button);
   let page, kind, id, slot, part, zoom, look;
   function select(nextKind, nextId = p[nextKind + 'Id']) {
     kind = nextKind;
@@ -114,12 +129,14 @@ export function createHQ(p, resetOrbit) {
   }
   function open(next, keep = false) {
     page = next;
+    lab.clear();
     if (!keep) select('operator');
     else select(kind, id);
   }
   function body() {
     look = null;
     if (page === 'rewards') return ledger(p);
+    if (page !== 'hq') return lab.body(page);
     const unit = p.units[kind][id],
       locked = !owns(p, kind, id),
       active = id === p[kind + 'Id'];
@@ -132,7 +149,7 @@ export function createHQ(p, resetOrbit) {
       ${locked ? button('section', 'rewards', 'Как открыть') : button('activate', id, active ? 'В отряде' : 'В отряд', false, active)}
     </div>`;
     const panel = itemPanel(p, kind, id, unit, slot, part, locked);
-    look = { kind, id, entity, appearance: { id, ...panel.preview } };
+    look = { kind, id, entity, appearance: appearance(p, id, panel.preview) };
     const stats = build(p, kind, id, panel.preview);
     return (
       toolbar +
@@ -169,6 +186,18 @@ export function createHQ(p, resetOrbit) {
   function handle(action, value) {
     let write = false;
     if (action === 'section' && inHQ(value)) open(value, true);
+    if (action === 'manage' || (action === 'recipe' && page === 'techTree')) {
+      open('workshop', true);
+      lab.choose(value, ownsPart(p, value) ? 'upgrade' : 'craft');
+    } else if (action === 'study') {
+      open('techTree', true);
+      lab.handle('tech', value, page);
+    } else if (page === 'techTree' || page === 'workshop') {
+      write = lab.handle(action, value, page);
+      render(!['section', 'mode'].includes(action));
+      if (['recipe', 'tech', 'mode'].includes(action)) $('sub').querySelector('.workDetail').scrollTop = 0;
+      return write;
+    }
     if (action === 'kind' && ['operator', 'drone'].includes(value)) select(value);
     if (action === 'unit' && roster[kind].some((x) => x.id === value)) select(kind, value);
     if (action === 'slot' && Object.hasOwn(slots[kind], value)) {
@@ -186,7 +215,7 @@ export function createHQ(p, resetOrbit) {
     if (owns(p, kind, id)) {
       if (action === 'activate') write = selectUnit(p, kind, id);
       if (page === 'hq' && part === value) {
-        if (action === 'buy' && !checkLoadout(kind, id, look.appearance.loadout).error)
+        if (action === 'buy' && !checkLoadout(kind, id, look.appearance.loadout, p).error)
           write = purchase(p, value);
         if (action === 'apply') write = equipPart(p, kind, id, slot, value || null);
       }
@@ -204,5 +233,5 @@ export function createHQ(p, resetOrbit) {
       ...(kind === 'operator' ? { op: entity, operatorLook: appearance } : { droneLook: appearance }),
     };
   }
-  return { open, render, handle, preview, staticPanel: () => page === 'rewards' };
+  return { open, render, handle, preview, staticPanel: () => page !== 'hq' };
 }

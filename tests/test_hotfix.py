@@ -379,13 +379,18 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_preview_profile_isolation(self):
+        for version in ('0.6a', '0.7a'):
+            with self.subTest(version=version):
+                self.check_preview(version)
+
+    def check_preview(self, version):
         live=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:
-            self.ev("""() => {
+            self.ev("""key => {
                 localStorage.setItem('sector-zero-reborn','{"xp":800,"operator":2,"module":3}');
-                localStorage.removeItem('sector-zero-reborn-preview-06a');
-            }""")
-            self.page.goto("https://game.test/sector-zero/preview-0.6a/index.html")
+                localStorage.removeItem(key);
+            }""", "sector-zero-reborn-preview-"+version.replace(".", ""))
+            self.page.goto(f"https://game.test/sector-zero/preview-{version}/index.html")
             self.bind_modules()
             self.assertEqual(self.ev("[profile.xp,profile.operatorId,profile.moduleId]"),[800,"warden","echo"])
             self.ev("app.menu.go('hq')")
@@ -436,12 +441,78 @@ class Hotfix(unittest.TestCase):
             } finally {engine.render=render}
         }"""),[0,30])
 
+    def test_workshop_lifecycle(self):
+        old = self.ev("JSON.stringify(profile)")
+        try:
+            self.ev("localStorage.removeItem('sector-zero-reborn')")
+            self.page.reload()
+            self.bind_modules()
+            self.ev("""() => {
+                profile.credits=5000;
+                Object.assign(profile.materials,{scrap:500,circuits:500,polymer:500,crystal:50});
+                app.menu.go('hq');
+            }""")
+            self.hq('section','techTree')
+            self.hq('tech','battery')
+            self.hq('work','research')
+            self.hq('recipe','cell-a2')
+            self.hq('work','craft')
+            self.hq('mode','upgrade')
+            for rank in range(1,4):
+                self.hq('work','upgrade')
+                self.assertEqual(self.ev('profile.workshop.upgrade'),rank-1)
+                self.hq('confirmWork')
+            self.assertEqual(self.ev('profile.credits'),4650)
+            self.hq('section','hq')
+            self.hq('kind','drone')
+            self.hq('slot','battery')
+            self.hq('part','cell-a2')
+            self.hq('apply')
+            visual = """inCombat => {
+                const renderer=engine.renderer, draw=renderer.render, ids={};
+                renderer.render=scene=>scene.traverseVisible(o=>{
+                    if(o.name==='battery'||o.name==='battery-rank')ids[o.name]=o.userData.visualId;
+                });
+                try {engine.render(inCombat ? run : null,0,1/60);return ids} finally {renderer.render=draw}
+            }"""
+            expected = {'battery':'cell-a2','battery-rank':3}
+            self.assertEqual(self.ev(visual,False),expected)
+            self.page.reload()
+            self.bind_modules()
+            self.ev("app.start('mission');tick(100)")
+            self.assertEqual(self.ev('run.droneStats.autonomy'),118)
+            self.assertEqual(self.ev(visual,True),expected)
+            self.ev("app.home();app.menu.go('hq')")
+            self.hq('kind','drone')
+            self.hq('slot','battery')
+            self.hq('part','')
+            self.hq('apply')
+            self.hq('section','workshop')
+            self.hq('mode','recycle')
+            self.hq('recipe','cell-a2')
+            self.hq('lock')
+            self.assertIsNone(self.ev("document.querySelector('[data-hq=work]')"))
+            self.hq('lock')
+            self.hq('work','recycle')
+            self.hq('cancelWork')
+            self.assertEqual(self.ev('profile.workshop.recycle'),0)
+            self.hq('work','recycle')
+            self.hq('confirmWork')
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev("[profile.workshop.recycle,profile.inventory.length,profile.blueprints,profile.credits]"),
+                             [1,2,['cell-a2'],4650])
+        finally:
+            self.ev("value=>localStorage.setItem('sector-zero-reborn',value)", old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_progression_layout(self):
         self.ev("app.home()")
         for w,h in [(844,390),(568,320),(390,844),(320,568)]:
             self.page.set_viewport_size(dict(width=w,height=h))
             self.ev("new Promise(done=>paint(()=>paint(()=>done(true))))")
-            for name in ['hq','rewards']:
+            for name in ['hq','rewards','techTree','workshop']:
                 with self.subTest(w=w,h=h,page=name):
                     self.ev("name=>app.menu.go(name)",name)
                     self.assertEqual(self.ev("""() => {
@@ -474,8 +545,8 @@ class Hotfix(unittest.TestCase):
         self.assertNotIn("helmet",self.ev("profile.units.operator.vanguard.loadout"))
 
     def test_release_label(self):
-        self.assertIn("0.6A", self.page.title())
-        self.assertIn("0.6A", self.ev("$('boot').textContent"))
+        self.assertIn("0.7A", self.page.title())
+        self.assertIn("0.7A", self.ev("$('boot').textContent"))
 
 
     def test_large_enemies_can_attack_near_wall(self):

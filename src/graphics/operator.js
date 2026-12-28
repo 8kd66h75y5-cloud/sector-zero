@@ -1,4 +1,4 @@
-import { attachment } from './attachments.js';
+import { attachment, rankMarker } from './attachments.js';
 export function operatorGear(THREE, primitives, root) {
   const { mesh, box, mat } = primitives;
   const dark = mat('#26353d', 0.15, 0.8);
@@ -58,7 +58,22 @@ export function operatorGear(THREE, primitives, root) {
     -0.3,
   );
 
+  const suit = attachment(THREE, root, 'suit', (g, id) => {
+    if (id !== 'vanguard-mk3') return;
+    box(g, 0, 1.18, 0.25, 0.69, 0.46, 0.17, armor);
+    for (const i of [-1, 1]) {
+      box(g, i * 0.33, 1.25, 0.19, 0.14, 0.34, 0.17, dark).rotation.z = -i * 0.22;
+      box(g, i * 0.45, 1.39, 0, 0.34, 0.24, 0.46, armor).rotation.z = -i * 0.25;
+    }
+  });
+  const marks = [
+    rankMarker(THREE, primitives, root, 'helmet', 0, 1.88, 0.225, 0.85),
+    rankMarker(THREE, primitives, root, 'suit', 0, 1.22, 0.345),
+    rankMarker(THREE, primitives, root, 'pack', 0, 1.19, -0.43),
+  ];
   return (look) => {
+    suit(look?.loadout?.suit);
+    for (const mark of marks) mark(look);
     helmet(look?.loadout?.helmet);
     pack(look?.loadout?.pack);
   };
