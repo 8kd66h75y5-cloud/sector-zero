@@ -28,6 +28,7 @@ export const operators = [
   },
   {
     id: 'nomad',
+    energy: 125,
     name: 'NOMAD',
     role: 'Следопыт',
     color: '#a96a5d',

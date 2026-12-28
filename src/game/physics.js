@@ -78,7 +78,7 @@ export function movePlayer(r, dt, input) {
     dx = Math.sin(r.face);
     dz = Math.cos(r.face);
   }
-  let speed = r.op.speed * r.speed * (r.boost > 0 ? 2.45 : 1),
+  let speed = (r.stats?.speed ?? r.op.speed) * r.speed * (r.boost > 0 ? 2.45 : 1),
     mix = 1 - Math.exp(-dt * 12);
   r.vx += (dx * speed - r.vx) * mix;
   r.vz += (dz * speed - r.vz) * mix;

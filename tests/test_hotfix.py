@@ -323,9 +323,159 @@ class Hotfix(unittest.TestCase):
         }""")
         self.assertEqual(self.ev("[run.wave,app.status,run.result]"), [6,"result",False])
 
+    def hq(self, action, value=None):
+        selector = f'[data-hq="{action}"]'
+        if value is not None:
+            selector += f'[data-value="{value}"]'
+        self.ev("s=>document.querySelector(s).click()", selector)
+
+    def test_progression_milestones_and_deployment(self):
+        old = self.ev("JSON.stringify(profile)")
+        try:
+            # Exercise the first clear even if another scenario previously completed the mission.
+            self.ev("localStorage.removeItem('sector-zero-reborn')")
+            self.page.reload()
+            self.bind_modules()
+            self.ev("""() => {
+                app.start('mission');
+                run.wave=5;beginWave(run);run.spawned=run.quota;tick(100);
+                document.querySelector('[data-action=home]').click();
+                document.querySelector('[data-page=hq]').click();
+            }""")
+            self.assertEqual(self.ev("profile.credits"),160)
+            self.hq("slot", "pack")
+            self.hq("part", "scout-pack")
+            self.hq("cancel")
+            self.assertEqual(self.ev("profile.units.operator.vanguard.loadout"), {})
+            self.hq("part", "scout-pack")
+            self.hq("apply")
+            self.hq("kind", "drone")
+            self.hq("part", "bastion-frame")
+            self.assertTrue(self.ev("document.querySelector('[data-hq=buy]').disabled"))
+            self.ev("""() => {
+                $('hqUnit').value='bastion';
+                $('hqUnit').dispatchEvent(new Event('change',{bubbles:true}));
+            }""")
+            self.hq("activate")
+            self.hq("part", "bastion-frame")
+            self.hq("buy")
+            self.hq("apply")
+            self.page.reload()
+            self.bind_modules()
+            self.ev("app.start('mission');tick(100)")
+            self.assertEqual(self.ev("""[run.op.id,run.stats.capacity,run.operatorLook.loadout.pack,
+                run.droneLook.id,run.droneLook.loadout.frame,run.droneStats.defense,profile.credits]"""),
+                ["vanguard",106,"scout-pack","bastion","bastion-frame",187.5,60])
+            self.assertEqual(self.ev("""() => {
+                const renderer=engine.renderer, draw=renderer.render, ids=[];
+                renderer.render=scene=>scene.traverseVisible(o=>{
+                    if(o.name==='frame'||o.name==='pack')ids.push(o.userData.visualId);
+                });
+                try {tick(140);return ids.sort()} finally {renderer.render=draw}
+            }"""), ["bastion-frame","scout-pack"])
+        finally:
+            self.ev("value=>localStorage.setItem('sector-zero-reborn',value)", old)
+            self.page.reload()
+            self.bind_modules()
+
+    def test_preview_profile_isolation(self):
+        live=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""() => {
+                localStorage.setItem('sector-zero-reborn','{"xp":800,"operator":2,"module":3}');
+                localStorage.removeItem('sector-zero-reborn-preview-06a');
+            }""")
+            self.page.goto("https://game.test/sector-zero/preview-0.6a/index.html")
+            self.bind_modules()
+            self.assertEqual(self.ev("[profile.xp,profile.operatorId,profile.moduleId]"),[800,"warden","echo"])
+            self.ev("app.menu.go('hq')")
+            self.hq("part","field-mk2")
+            self.hq("apply")
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev("profile.units.operator.warden.loadout.helmet"),"field-mk2")
+            self.assertEqual(self.ev("localStorage.getItem('sector-zero-reborn')"),'{"xp":800,"operator":2,"module":3}')
+        finally:
+            self.ev("""live=>{
+                if(live===null)localStorage.removeItem('sector-zero-reborn');
+                else localStorage.setItem('sector-zero-reborn',live);
+            }""",live)
+            self.page.goto("https://game.test/sector-zero/")
+            self.bind_modules()
+
+    def test_progression_preview_and_frame_budget(self):
+        self.ev("app.home();app.menu.go('hq');tick(100)")
+        self.hq("zoom", 1)
+        self.assertGreater(self.ev("app.menu.getPreview().zoom"),1)
+        self.ev("""() => {
+            const t=document.querySelector('.turntable');
+            for(const [type,x] of [['pointerdown',400],['pointermove',430],['pointerup',430]])
+                t.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:5,clientX:x}));
+        }""")
+        self.assertGreater(self.ev("app.menu.getPreview().orbit"),0)
+        self.hq("zoom", 0)
+        self.assertEqual(self.ev("app.menu.getPreview().orbit"),0)
+        self.hq("slot","helmet")
+        self.hq("part","field-mk2")
+        self.ev("tick(200)")
+        self.lose_context()
+        self.restore_context()
+        self.assertEqual(self.ev("app.menu.getPreview().operatorLook.loadout.helmet"),"field-mk2")
+        self.assertNotIn("helmet",self.ev("profile.units.operator.vanguard.loadout"))
+        self.assertEqual(self.ev("""() => {
+            const render=engine.render;
+            let frames=0;
+            try {
+                engine.render=()=>frames++;
+                app.menu.go('rewards');
+                for(let i=1;i<=120;i++)tick(400+i*1000/120);
+                const lists=frames;
+                app.home();
+                for(let i=1;i<=120;i++)tick(1400+i*1000/120);
+                return [lists,frames];
+            } finally {engine.render=render}
+        }"""),[0,30])
+
+    def test_progression_layout(self):
+        self.ev("app.home()")
+        for w,h in [(844,390),(568,320),(390,844),(320,568)]:
+            self.page.set_viewport_size(dict(width=w,height=h))
+            self.ev("new Promise(done=>paint(()=>paint(()=>done(true))))")
+            for name in ['hq','rewards']:
+                with self.subTest(w=w,h=h,page=name):
+                    self.ev("name=>app.menu.go(name)",name)
+                    self.assertEqual(self.ev("""() => {
+                        const issues=[];
+                        for(const el of document.querySelectorAll('#sub button,#sub select')){
+                            const rect=el.getBoundingClientRect();
+                            if(rect.width<44||rect.height<44)issues.push(el.textContent);
+                        }
+                        for(const panel of document.querySelectorAll('#sub .panel')){
+                            if(panel.clientHeight<60||panel.getBoundingClientRect().bottom>innerHeight+1)
+                                issues.push('panel');
+                        }
+                        return issues;
+                    }"""),[])
+
+    def test_repeated_fittings_reuse_webgl_resources(self):
+        self.ev("""() => {
+            app.home();
+            app.menu.go('hq');
+            window.fit = part => {
+                document.querySelector('[data-hq=part][data-value="'+part+'"]').click();
+                engine.render(null,0,1/60);
+            };
+            fit("field-mk2");fit("scout-helm");fit("");
+        }""")
+        before = self.ev("({...engine.renderer.info.memory})")
+        for _ in range(3):
+            self.ev('fit("field-mk2");fit("scout-helm");fit("")')
+        self.assertEqual(self.ev("({...engine.renderer.info.memory})"),before)
+        self.assertNotIn("helmet",self.ev("profile.units.operator.vanguard.loadout"))
+
     def test_release_label(self):
-        self.assertIn("0.5", self.page.title())
-        self.assertIn("0.5", self.ev("$('boot').textContent"))
+        self.assertIn("0.6A", self.page.title())
+        self.assertIn("0.6A", self.ev("$('boot').textContent"))
 
 
     def test_large_enemies_can_attack_near_wall(self):
@@ -430,7 +580,7 @@ class Hotfix(unittest.TestCase):
             const loaded=readProfile();
             return [loaded.operator,loaded.module];
         }"""),[3,2])
-        self.ev("() => {profile.operator=profile.module=0}")
+        self.ev("() => {profile.operator=profile.module=0;profile.operatorId='vanguard';profile.moduleId='ion'}")
 
     def test_click_settings_profile_and_close(self):
         self.ev("""() => {

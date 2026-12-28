@@ -44,7 +44,7 @@ export function stepEnemy(r, e, dt) {
   e.slow = Math.max(0, e.slow - dt);
   e.hit = Math.max(0, e.hit - dt);
   if (chase && dPlayer < reach) {
-    r.hp -= dt * (e.kind === 'boss' ? 16 : 6);
+    r.hp -= dt * (r.damageScale ?? 1) * (e.kind === 'boss' ? 16 : 6);
     r.hurt = 0.15;
     return;
   }

@@ -2,7 +2,8 @@ import { clamp } from './math.js';
 import { createClock, STEP } from './clock.js';
 import { createControls } from './input.js';
 import { createAudio } from './audio.js';
-import { readProfile, saveProfile } from './profile.js';
+import { prepareRun } from './game/support.js';
+import { readProfile, saveProfile, readOnly } from './profile.js';
 import { makeRun, beginWave, applyPerk, recordResult } from './game/run.js';
 import { step } from './game/simulation.js';
 import { $ } from './ui/dom.js';
@@ -19,7 +20,8 @@ import {
 } from './ui/overlay.js';
 
 export function createSession() {
-  const profile = readProfile();
+  const profile = readProfile(undefined, document.documentElement.hasAttribute('data-preview'));
+  if (readOnly(profile)) $('saveWarning').classList.remove('hidden');
   const menu = createMenu(profile);
   const beep = createAudio(profile);
   const clock = createClock();
@@ -42,7 +44,7 @@ export function createSession() {
   });
 
   function persist() {
-    saveProfile(profile);
+    $('saveWarning').classList.toggle('hidden', saveProfile(profile));
     menu.refresh();
   }
 
@@ -52,6 +54,7 @@ export function createSession() {
     controls.reset();
     clock.reset();
     last = null;
+    lastDraw = -Infinity;
     uiTime = 0;
   }
   function start(mode) {
@@ -61,7 +64,7 @@ export function createSession() {
       return;
     }
     run = makeRun(mode, profile.operator, profile.module);
-    run.energy = run.maxenergy;
+    prepareRun(run, profile);
     beginWave(run);
     transition('game');
     closeDialog();
@@ -85,6 +88,7 @@ export function createSession() {
   function home() {
     transition('menu');
     run = null;
+    $('toast').classList.add('hidden');
     closeDialog();
     $('menu').classList.remove('hidden');
     $('hud').classList.add('hidden');
@@ -107,14 +111,21 @@ export function createSession() {
 
   function handleButton(b) {
     const d = b.dataset;
-    if (d.page) {
+    if (status !== 'menu' && !d.action && !d.perk && b.id !== 'pause') return;
+    if (d.hq) {
+      if (menu.handleHQ(d.hq, d.value)) persist();
+    } else if (d.effects) {
+      profile.effects = !profile.effects;
+      persist();
+      menu.renderMenu();
+    } else if (d.page) {
       menu.go(d.page);
       beep();
     } else if (d.start) start(d.start);
     else if (d.tab) menu.selectTab(d.tab);
     else if (d.select !== undefined) menu.select(Number(d.select));
     else if (d.equip) {
-      menu.equip();
+      if (!menu.equip()) return;
       persist();
       menu.renderMenu();
       toast('ЭКИПИРОВКА ОБНОВЛЕНА');
@@ -139,6 +150,9 @@ export function createSession() {
     else if (d.action === 'close') closeDialog();
     else if (b.id === 'pause') pause();
   }
+  document.addEventListener('change', (e) => {
+    if (!contextLost && status === 'menu' && e.target.id === 'hqUnit') menu.handleHQ('unit', e.target.value);
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (contextLost || !b || b.disabled) return;
@@ -151,7 +165,7 @@ export function createSession() {
   });
 
   function showReady() {
-    $('boot').textContent = 'REBORN 0.5 · 3D ГОТОВ';
+    $('boot').textContent = 'REBORN 0.6A · 3D ГОТОВ';
     $('boot').classList.remove('error');
   }
   function setContextLost(lost) {
@@ -202,14 +216,21 @@ export function createSession() {
     if (run.phase === 'done') finish(run.result);
     return status === 'game';
   }
+  let lastDraw = -Infinity;
   function frame(now) {
     requestAnimationFrame(frame);
-    if (contextLost) return;
+    if (contextLost || document.hidden) return;
     const elapsed = last === null ? STEP : Math.max(0, (now - last) / 1000);
     last = now;
     try {
       if (status === 'game') clock.advance(elapsed, simulate);
-      engine?.render(run, now / 1000, Math.min(0.06, elapsed));
+      // Full-rate gameplay. Limit the idle hangar and skip the opaque headquarters lists.
+      if (status === 'game' || now <= lastDraw || now - lastDraw >= 1000 / 30 - 0.1) {
+        if (status !== 'menu' || !menu.staticPanel()) {
+          engine?.render(run, now / 1000, Math.min(0.06, elapsed));
+          lastDraw = now;
+        }
+      }
       updateToast(now);
     } catch (e) {
       if (engine?.renderer.getContext().isContextLost()) {
@@ -246,6 +267,7 @@ export function createSession() {
       engine = factory({
         host: $('world'),
         getPreview: menu.getPreview,
+        getEffects: () => profile.effects,
         getQuality: () => profile.quality,
         onLost: () => setContextLost(true),
         onRestored: restore,

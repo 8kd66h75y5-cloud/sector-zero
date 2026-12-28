@@ -1,38 +1,9 @@
-import { TAU } from '../math.js';
-export function proceduralModels(THREE, { mat, mesh, box }) {
-  function moduleModel(id, color) {
-    let group = new THREE.Group(),
-      metal = mat('#394d5c', 0.68, 0.37),
-      light = mat(color, 0.15, 0.25, true);
-    mesh(group, 'sphere', 0, 0, 0, 0.37, 0.31, 0.36, metal);
-    mesh(group, 'sphere', 0, 0, 0.24, 0.21, 0.17, 0.13, light);
-    for (let i = 0; i < 4; i++) {
-      let a = (i * TAU) / 4;
-      let arm = box(
-        group,
-        Math.cos(a) * 0.37,
-        0,
-        Math.sin(a) * 0.37,
-        0.36,
-        0.1,
-        0.13,
-        mat('#62737c', 0.45),
-        -a,
-      );
-      mesh(group, 'sphere', Math.cos(a) * 0.57, 0, Math.sin(a) * 0.57, 0.14, 0.12, 0.14, light);
-    }
-    let rr = mesh(group, 'ring', 0, 0, 0, 0.48, 0.48, 0.48, light);
-    rr.rotation.x = Math.PI / 2;
-    if (id === 'nova') {
-      mesh(group, 'cyl', 0, -0.18, 0, 0.36, 0.12, 0.36, metal);
-    }
-    if (id === 'frost') mesh(group, 'cone', 0, 0.31, 0, 0.22, 0.35, 0.22, light);
-    if (id === 'echo') {
-      let q = mesh(group, 'ring', 0, 0.16, 0, 0.35, 0.35, 0.35, light);
-      q.rotation.x = Math.PI / 2;
-    }
-    return group;
-  }
+import { operatorGear } from './operator.js';
+import { droneModel } from './drone.js';
+
+export function proceduralModels(THREE, primitives) {
+  const { mat, mesh, box } = primitives;
+
   function actor(color, kind = 'player') {
     let g = new THREE.Group(),
       skin = mat(kind === 'player' ? '#c3a78a' : '#a9b5a0', 0, 0.86),
@@ -45,18 +16,11 @@ export function proceduralModels(THREE, { mat, mesh, box }) {
     mesh(g, 'sphere', 0, 1.37, 0, 0.48, 0.23, 0.3, cloth);
     box(g, 0, 1.14, 0.2, 0.56, 0.47, 0.12, armor);
     box(g, 0, 0.92, 0, 0.59, 0.14, 0.42, dark);
-    mesh(g, 'sphere', 0, 1.69, 0, 0.27, 0.3, 0.25, isPlayer ? armor : skin);
-    mesh(g, 'sphere', 0, 1.83, -0.02, 0.29, 0.16, 0.28, isPlayer ? dark : cloth);
     if (isPlayer) {
-      mesh(g, 'sphere', 0, 1.72, 0.19, 0.235, 0.12, 0.105, light);
-      box(g, 0, 1.53, 0.22, 0.33, 0.13, 0.07, dark);
-      box(g, 0, 1.18, -0.3, 0.5, 0.48, 0.19, armor);
-      box(g, 0, 1.19, -0.415, 0.24, 0.24, 0.04, light);
-      for (const i of [-1, 1]) {
-        box(g, i * 0.17, 1.02, 0.285, 0.15, 0.21, 0.06, mat('#788b83'));
-        box(g, i * 0.28, 1.1, -0.38, 0.06, 0.46, 0.05, mat('#778783'));
-      }
+      for (const i of [-1, 1]) box(g, i * 0.17, 1.02, 0.285, 0.15, 0.21, 0.06, mat('#788b83'));
     } else {
+      mesh(g, 'sphere', 0, 1.69, 0, 0.27, 0.3, 0.25, skin);
+      mesh(g, 'sphere', 0, 1.83, -0.02, 0.29, 0.16, 0.28, cloth);
       for (let i of [-1, 1]) mesh(g, 'sphere', i * 0.102, 1.72, 0.226, 0.041, 0.034, 0.023, light);
       box(g, 0, 1.57, 0.23, 0.15, 0.03, 0.025, dark);
     }
@@ -102,21 +66,23 @@ export function proceduralModels(THREE, { mat, mesh, box }) {
     );
   }
 
-  function character(definition, kind) {
-    const root = actor(definition.color, kind);
-    return { root, animate: ({ time, speed, face }) => animateActor(root, time, speed, face) };
-  }
   return {
-    operator: ({ definition }) => character(definition, 'player'),
-    enemy: ({ definition }) => character(definition, definition.id),
-    drone: ({ definition }) => {
-      const root = moduleModel(definition.id, definition.color);
+    operator: ({ definition, look }) => {
+      const root = actor(definition.color);
+      const sync = operatorGear(THREE, primitives, root);
+      sync(look);
       return {
         root,
-        animate: ({ time, preview, orbit }) => {
-          root.rotation.y = preview ? orbit + time * 0.38 : time * 1.3;
+        animate(pose) {
+          sync(pose.look ?? look);
+          animateActor(root, pose.time, pose.speed, pose.face);
         },
       };
     },
+    enemy: ({ definition }) => {
+      const root = actor(definition.color, definition.id);
+      return { root, animate: ({ time, speed, face }) => animateActor(root, time, speed, face) };
+    },
+    drone: ({ definition, look }) => droneModel(THREE, primitives, definition, look),
   };
 }

@@ -1,3 +1,4 @@
+import { completeProgress } from './support.js';
 import { operators, modules, perks } from './data.js';
 export function makeRun(mode = 'mission', oi = 0, mi = 0) {
   let op = operators[oi] || operators[0];
@@ -19,7 +20,7 @@ export function makeRun(mode = 'mission', oi = 0, mi = 0) {
     maxhp: op.hp,
     core: 100,
     energy: 100,
-    maxenergy: op.id === 'nomad' ? 125 : 100,
+    maxenergy: op.energy ?? 100,
     wave: 1,
     quota: 0,
     spawned: 0,
@@ -70,13 +71,27 @@ export function applyPerk(r, id) {
   return true;
 }
 export function recordResult(profile, run, win) {
+  if (run.recorded) return run.recorded;
   let reward = run.credits + (win ? 60 : 0),
     xp = run.kills * 5 + Math.floor(run.time / 8) + (win ? 100 : 0);
+  const bonus = run.stats ? completeProgress(profile, run, xp) : null;
+  if (bonus) reward += bonus.credits;
   profile.xp += xp;
   profile.credits += reward;
   profile.games++;
   profile.best = Math.max(profile.best, run.wave);
   profile.history.unshift({ win, wave: run.wave, kills: run.kills, time: Math.floor(run.time) });
+  if (bonus)
+    Object.assign(profile.history[0], {
+      operator: run.operatorLook,
+      drone: run.droneLook,
+      moduleId: run.mod.id,
+      clearedWave: run.clearedWave,
+      xp,
+      reward,
+      bonus,
+    });
   profile.history = profile.history.slice(0, 40);
-  return { xp, reward };
+  run.recorded = bonus ? { xp, reward, bonus } : { xp, reward };
+  return run.recorded;
 }
