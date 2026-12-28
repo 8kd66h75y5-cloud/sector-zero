@@ -169,7 +169,7 @@ export function createSession() {
   });
 
   function showReady() {
-    $('boot').textContent = '0.8A · COMFORT V2 · 3D ГОТОВ';
+    $('boot').textContent = '0.8A · 0.6B · 3D ГОТОВ';
     $('boot').classList.remove('error');
   }
   function setContextLost(lost) {

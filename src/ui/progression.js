@@ -1,4 +1,6 @@
-import { skillTree, mutationGuide } from './evolution.js';
+import { learn, resetSkills, mutate } from '../progression/talents.js';
+import { rewardRows, claim } from '../progression/rewards.js';
+import { skillTree, mutationPanel } from './evolution.js';
 import { mutations } from '../progression/evolution.js';
 import { archive } from './archive.js';
 import { createWorkshop } from './workshop.js';
@@ -21,9 +23,40 @@ import {
   purchase,
   rarities,
 } from '../progression/catalog.js';
-const sections = { hq: 'Ангар', inventory: 'Инвентарь', shop: 'Магазин', techTree: 'Технологии', workshop: 'Мастерская', archive: 'Архив', rewards: 'Награды', skills: 'Навыки', mutations: 'Мутации' };
+const sections = {
+  hq: 'Ангар',
+  inventory: 'Инвентарь',
+  shop: 'Магазин',
+  techTree: 'Технологии',
+  workshop: 'Мастерская',
+  archive: 'Архив',
+  tasks: 'Задания',
+  rewards: 'Награды',
+  skills: 'Навыки',
+  mutations: 'Мутации',
+};
 export const inHQ = (page) => Object.hasOwn(sections, page);
 const names = {
+  stamina: 'Выносливость',
+  staminaCost: 'Расход рывка',
+  staminaRegen: 'Восстановление сил',
+  regen: 'Заряд в секунду',
+  abilityCost: 'Расход способности',
+  cooldown: 'Перезарядка',
+  abilityEffect: 'Сила способности',
+  abilityDuration: 'Длительность',
+  abilityRadius: 'Радиус сканирования',
+  abilityDefense: 'Поглощение',
+  abilitySpeed: 'Множитель скорости',
+  maneuver: 'Манёвренность',
+  flightCost: 'Расход в полёте',
+  droneCost: 'Расход поддержки',
+  radius: 'Радиус поддержки',
+  search: 'Поиск',
+  repair: 'Ремонт',
+  support: 'Поддержка',
+  gather: 'Сбор',
+  classEffect: 'Способность класса',
   hp: 'Прочность',
   defense: 'Защита',
   energy: 'Энергия',
@@ -48,28 +81,67 @@ function rows(result, saved) {
   );
   return join(keys, (k) => {
     const change = stats[k] !== saved[k],
+      lowerBetter = ['droneCost', 'flightCost', 'abilityCost', 'staminaCost', 'cooldown'].includes(k),
       bonus = fmt(stats[k] - base[k]);
-    return `<div class="reading ${change ? (stats[k] > saved[k] ? 'gain' : 'loss') : ''}"><span>${names[k]}${limited.includes(k) ? ' · лимит' : ''}</span>
+    return `<div class="reading ${change ? (stats[k] > saved[k] !== lowerBetter ? 'gain' : 'loss') : ''}"><span>${names[k]}${limited.includes(k) ? ' · лимит' : ''}</span>
       <b>${change ? fmt(saved[k]) + ' → ' : ''}${fmt(stats[k])}${bonus ? ' (' + (bonus > 0 ? '+' : '') + bonus + ')' : ''}</b></div>`;
   });
 }
 
-function ledger(p) {
-  const count = p.progress.fieldRewards;
-  return `<section class="panel ledger"><div class="kicker">Награды операций · ${count} получено</div>
-  <h3>Полевой контейнер</h3>
-  <p>Пройди пятую волну в миссии или выживании. Награда зачисляется автоматически при подведении итогов.</p>
-  <article><b>${count ? '✓ Получено' : 'Первое прохождение'}</b><p>Рюкзак Scout pack · +100 CR</p>Открывает дрона BASTION</article>
-  <article><b>Материалы</b><p>За каждую единицу заряда ячейки — 2 металлолома и 1 полимер. За пройденную волну — 2 схемы. За каждую пятую волну — 1 кристалл.</p></article>
-  <article><b>Пройти волну 15 в выживании</b><p>При первом прохождении — ядро Aurora и 300 CR. При повторном — 30 металлолома.</p></article>
-  <article><b>Каждое следующее прохождение 5-й волны</b><p>+10 металлолома</p></article>
-  <div class="kicker">В наличии · ${p.credits} CR · ${p.materials.scrap} металлолома</div>
-  ${button('section', 'hq', 'К сборке', false, false, 'primary')}</section>`;
+function ledger(p, page) {
+  const groups =
+    page === 'tasks'
+      ? { daily: 'Сегодня', weekly: 'На этой неделе', permanent: 'Постоянные' }
+      : { box: 'Гарантированные контейнеры' };
+  const rows = rewardRows(p);
+  return `<section class="panel ledger"><div class="kicker">${p.credits} CR · ${p.materials.scrap} металлолома</div>
+    <p>${
+      page === 'tasks'
+        ? 'Задания добровольные. Пропуски без штрафа. Новый день в полночь, неделя с понедельника.'
+        : 'Учитываются пройденные волны. Полевой и реликтовый начисляются сразу. На пятой волне также открывается BASTION.'
+    }</p>
+    ${Object.entries(groups)
+      .map(
+        ([group, title]) => `<h3>${title}</h3>
+      ${rows
+        .filter((row) => row.group === group)
+        .map(
+          (row) => `<article><b>${row.name}</b>
+      <p>${row.reward}</p>
+      ${
+        row.auto
+          ? 'Начисляется автоматически'
+          : button(
+              'claim',
+              row.token,
+              row.claimed
+                ? 'Получено'
+                : row.ready
+                  ? group === 'box'
+                    ? 'Открыть · ' + row.pending
+                    : 'Получить'
+                  : group === 'box'
+                    ? 'Нет в запасе'
+                    : row.value + ' / ' + row.target,
+              false,
+              !row.ready,
+              row.ready ? 'primary' : '',
+            )
+      }
+      </article>`,
+        )
+        .join('')}`,
+      )
+      .join('')}
+    ${button('section', page === 'tasks' ? 'rewards' : 'tasks', page === 'tasks' ? 'К контейнерам' : 'К заданиям')}</section>`;
 }
 const fitting = (page) => ['hq', 'inventory', 'shop'].includes(page);
 function catalog(p, kind, page) {
-  return Object.keys(parts).filter((key) => Object.hasOwn(slots[kind], parts[key].slot)
-    && (page === 'inventory' ? ownsPart(p, key) : parts[key].price > 0));
+  return Object.keys(parts).filter(
+    (key) =>
+      Object.hasOwn(slots[kind], parts[key].slot) &&
+      (page === 'inventory' ? ownsPart(p, key) : parts[key].price > 0),
+  );
 }
 function itemPanel(p, kind, id, unit, slot, key, locked, page, filter, pending) {
   const options = Object.keys(parts).filter((k) => parts[k].slot === slot);
@@ -100,9 +172,18 @@ function itemPanel(p, kind, id, unit, slot, key, locked, page, filter, pending) 
     left = `<div class="rail">${button('filter', '', 'Все', !filter)}
       ${join(categories, (s) => button('filter', s, slots[kind][s], filter === s))}</div>
       <div class="kicker count">${sections[page]} · ${visible.length}</div>
-      ${join(visible, (k) => button('inspect', k,
-        `<b>${label(k)}</b><small>${slots[kind][parts[k].slot]} · ${unit.loadout[parts[k].slot] === k ? 'Установлено' : price(k)}</small>`,
-        chosen === k, false, 'part wide r' + parts[k].rarity)) || '<p>Здесь пока нет деталей.</p>'}`;
+      ${
+        join(visible, (k) =>
+          button(
+            'inspect',
+            k,
+            `<b>${label(k)}</b><small>${slots[kind][parts[k].slot]} · ${unit.loadout[parts[k].slot] === k ? 'Установлено' : price(k)}</small>`,
+            chosen === k,
+            false,
+            'part wide r' + parts[k].rarity,
+          ),
+        ) || '<p>Здесь пока нет деталей.</p>'
+      }`;
   }
   const buying = pending === chosen;
   const right = `<div class="kicker">${item ? '<span class="rarity r' + item.rarity + '">' + rarities[item.rarity] + '</span> · ' : ''}${p.credits} CR</div>
@@ -142,7 +223,8 @@ function itemPanel(p, kind, id, unit, slot, key, locked, page, filter, pending) 
 
 export function createHQ(p, resetOrbit) {
   const lab = createWorkshop(p, button);
-  let skill, mutation = 'atlas';
+  let skill,
+    choice = null;
   let record, page, kind, id, slot, part, zoom, look, filter, pending;
   function inspect(key) {
     part = key ?? null;
@@ -152,6 +234,7 @@ export function createHQ(p, resetOrbit) {
     if (look && Number.isFinite(ratio)) zoom = clamp(zoom * ratio, 0.7, 1.6);
   }
   function select(nextKind, nextId = p[nextKind + 'Id']) {
+    choice = null;
     kind = nextKind;
     id = nextId;
     slot = Object.keys(slots[kind])[0];
@@ -164,7 +247,16 @@ export function createHQ(p, resetOrbit) {
   function open(next, keep = false) {
     page = next;
     lab.clear();
-    if (!keep) select('operator');
+    if (page === 'mutations')
+      select(
+        'operator',
+        Object.hasOwn(mutations, keep ? id : p.operatorId)
+          ? keep
+            ? id
+            : p.operatorId
+          : (Object.keys(mutations).find((key) => p.unlocked.includes(key)) ?? 'atlas'),
+      );
+    else if (!keep) select('operator');
     else select(kind, id);
   }
   function stage() {
@@ -181,21 +273,29 @@ export function createHQ(p, resetOrbit) {
         ${entry.key ? stage() : '<div class="silhouette" aria-label="Неизвестный тип"></div>'}
         <aside class="panel">${entry.right}</aside></div>`;
     }
-    if (page === 'rewards') return ledger(p);
-    if (page === 'mutations') return mutationGuide(mutation, button);
-    if (!fitting(page) && page !== 'skills') return lab.body(page);
+    if (page === 'tasks' || page === 'rewards') return ledger(p, page);
+    if (!fitting(page) && page !== 'skills' && page !== 'mutations') return lab.body(page);
     const unit = p.units[kind][id],
       locked = !owns(p, kind, id),
       active = id === p[kind + 'Id'];
     const entity = roster[kind].find((x) => x.id === id);
-    const options = roster[kind];
+    const options = roster[kind].filter((x) => page !== 'mutations' || Object.hasOwn(mutations, x.id));
     const toolbar = `<div class="rail toolbar">
-      ${button('kind', 'operator', 'Оператор', kind === 'operator') + button('kind', 'drone', 'Дрон', kind === 'drone')}
-      <select id="hqUnit" aria-label="Выбор персонажа">${join(options, (x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${x.name}${owns(p, kind, x.id) ? '' : ' · закрыто'}</option>`)}</select>
+      ${page === 'mutations' ? options.map((x) => button('mutation', x.id, x.name, id === x.id)).join('') : button('kind', 'operator', 'Оператор', kind === 'operator') + button('kind', 'drone', 'Дрон', kind === 'drone')}
+      ${page === 'mutations' ? '' : `<select id="hqUnit" aria-label="Выбор персонажа">${join(options, (x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${x.name}${owns(p, kind, x.id) ? '' : ' · закрыто'}</option>`)}</select>`}
       <span>Ур. ${level(unit.xp)} · ${unit.xp} XP</span>
-      ${locked ? button('section', 'rewards', 'Как открыть') : button('activate', id, active ? 'В отряде' : 'В отряд', false, active)}
+      ${locked ? button('section', kind === 'operator' ? 'tasks' : 'rewards', 'Как открыть') : button('activate', id, active ? 'В отряде' : 'В отряд', false, active)}
     </div>`;
-    if (page === 'skills') return toolbar + skillTree(unit, kind, skill, button);
+    if (page === 'skills') return toolbar + skillTree(unit, kind, skill, button, locked);
+    if (page === 'mutations') {
+      const panel = mutationPanel(unit, id, choice, locked, button);
+      look = { kind, id, entity, appearance: appearance(p, id, panel.preview) };
+      return (
+        toolbar +
+        `<div class="workbench"><section class="panel">${panel.left}</section>
+        ${stage()}<aside class="panel">${panel.right}</aside></div>`
+      );
+    }
     const panel = itemPanel(p, kind, id, unit, slot, part, locked, page, filter, pending);
     look = { kind, id, entity, appearance: appearance(p, id, panel.preview) };
     const stats = build(p, kind, id, panel.preview);
@@ -231,8 +331,7 @@ export function createHQ(p, resetOrbit) {
       const header = activeNode.parentElement.firstElementChild.offsetHeight;
       if (row.top < bounds.top + header || row.bottom > bounds.bottom)
         tree.scrollTop += row.top - bounds.top - header;
-      if (row.left < bounds.left || row.right > bounds.right)
-        tree.scrollLeft += row.left - bounds.left;
+      if (row.left < bounds.left || row.right > bounds.right) tree.scrollLeft += row.left - bounds.left;
     }
     for (const rail of target.querySelectorAll('.rail')) {
       const selected = rail.querySelector('.on');
@@ -268,14 +367,32 @@ export function createHQ(p, resetOrbit) {
       return write;
     }
     if (action === 'skill' && page === 'skills') skill = value;
-    if (action === 'mutation' && page === 'mutations' && Object.hasOwn(mutations, value)) mutation = value;
+    if (action === 'claim' && ['tasks', 'rewards'].includes(page)) write = claim(p, value);
+    if (page === 'skills' && owns(p, kind, id)) {
+      if (action === 'learn') write = learn(p.units[kind][id], kind, value);
+      if (action === 'resetSkills') write = resetSkills(p.units[kind][id]);
+    }
+    if (page === 'mutations') {
+      if (action === 'mutation' && Object.hasOwn(mutations, value)) select('operator', value);
+      if (action === 'stage') choice = Number(value);
+      if (action === 'cancel') choice = null;
+      if (
+        action === 'mutate' &&
+        owns(p, kind, id) &&
+        Math.min(Number(value) + 1, 3) === Math.min(p.units.operator[id].mutationRank + 1, 3)
+      ) {
+        write = mutate(p.units.operator[id], id, value === '2' ? 'A' : value === '3' ? 'B' : null);
+        choice = null;
+      }
+    }
     if (action === 'record' && page === 'archive') {
       record = value;
       resetOrbit();
       zoom = 1;
     }
-    if (action === 'kind' && ['operator', 'drone'].includes(value)) select(value);
-    if (action === 'unit' && roster[kind].some((x) => x.id === value)) select(kind, value);
+    if (action === 'kind' && page !== 'mutations' && ['operator', 'drone'].includes(value)) select(value);
+    if (action === 'unit' && page !== 'mutations' && roster[kind].some((x) => x.id === value))
+      select(kind, value);
     if (action === 'slot' && Object.hasOwn(slots[kind], value)) {
       slot = value;
       part = null;
@@ -292,17 +409,21 @@ export function createHQ(p, resetOrbit) {
     if (owns(p, kind, id)) {
       if (action === 'activate') write = selectUnit(p, kind, id);
       if (fitting(page) && part === value) {
-        if (action === 'buy' && (page === 'hq' || confirmed) && !checkLoadout(kind, id, look.appearance.loadout, p).error)
+        if (
+          action === 'buy' &&
+          (page === 'hq' || confirmed) &&
+          !checkLoadout(kind, id, look.appearance.loadout, p).error
+        )
           write = purchase(p, value);
         if (action === 'apply') write = equipPart(p, kind, id, slot, value || null);
       }
     }
     render(!['section', 'kind', 'unit', 'slot'].includes(action));
-    if (['inspect','filter','part','cancel','confirmBuy'].includes(action)) {
+    if (['inspect', 'filter', 'part', 'cancel', 'confirmBuy'].includes(action)) {
       const detail = $('sub').querySelector('.workbench aside');
       if (detail) detail.scrollTop = 0;
     }
-    if (action === 'mutation' || action === 'skill') $('sub').querySelector('.workDetail').scrollTop = 0;
+    if (['mutation', 'stage', 'skill'].includes(action)) $('sub').querySelector('aside.panel').scrollTop = 0;
     return write;
   }
   function preview() {
@@ -317,5 +438,12 @@ export function createHQ(p, resetOrbit) {
       ...(kind === 'operator' ? { op: entity, operatorLook: appearance } : { droneLook: appearance }),
     };
   }
-  return { open, render, handle, preview, magnify, staticPanel: () => !fitting(page) && !look?.record };
+  return {
+    open,
+    render,
+    handle,
+    preview,
+    magnify,
+    staticPanel: () => !fitting(page) && page !== 'mutations' && !look?.record,
+  };
 }

@@ -90,8 +90,8 @@ export function createControls({ getStatus, look, rotate, magnify, pause, resume
       $('pulse').classList.toggle('active', input.fire);
     });
   }
-  for (const action of ['jump', 'boost']) {
-    $(action).addEventListener('pointerdown', (e) => {
+  for (const action of ['jump', 'boost', 'ability']) {
+    $(action)?.addEventListener('pointerdown', (e) => {
       if (getStatus() !== 'game') return;
       e.preventDefault();
       input[action] = true;
@@ -136,6 +136,7 @@ export function createControls({ getStatus, look, rotate, magnify, pause, resume
     if (e.repeat) return;
     keys[e.code] = true;
     if (e.code === 'KeyF') pendingPulse = true;
+    if (e.code === 'KeyE' && !e.repeat) input.ability = true;
     if (e.code === 'Space') input.jump = true;
     if (e.code.startsWith('Shift')) input.boost = true;
   });
@@ -152,9 +153,10 @@ export function createControls({ getStatus, look, rotate, magnify, pause, resume
       fire: pendingPulse || input.fire || keys.KeyF,
       jump: input.jump,
       boost: input.boost,
+      ability: !!input.ability,
     };
     inputFrame++;
-    pendingPulse = input.jump = input.boost = false;
+    pendingPulse = input.jump = input.boost = input.ability = false;
 
     return command;
   }
