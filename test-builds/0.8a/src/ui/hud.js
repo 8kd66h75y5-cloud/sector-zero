@@ -1,0 +1,92 @@
+import { $ } from './dom.js';
+import { TAU } from '../math.js';
+import { obstacles, extent, sites, gates } from '../game/sector.js';
+const scale = 46 / extent;
+const px = (x) => 50 + x * scale;
+const pz = (z) => 50 + z * scale;
+export function updateHUD(run) {
+  if (!run) return;
+  let r = run;
+  if (r.droneLook) {
+    const support =
+      r.droneTime > 0
+        ? (r.scan ? 'ПОИСК' : 'БАРЬЕР') + ' ' + Math.ceil(r.droneTime) + ' с'
+        : 'через ' + Math.ceil(r.droneWait) + ' с';
+    const label = r.droneLook.id.toUpperCase() + ' · ' + support;
+    if ($('support').textContent !== label) $('support').textContent = label;
+  }
+  $('wave').textContent = 'ВОЛНА ' + r.wave;
+  $('goal').textContent = r.cleared + ' / ' + r.quota + ' ОЧИЩЕНО';
+  $('phase').textContent = r.mode === 'mission' ? 'ЗАЩИТА СТАНЦИИ / 5 ВОЛН' : 'БЕСКОНЕЧНАЯ ЗАЩИТА';
+  $('clock').textContent =
+    String(Math.floor(r.time / 60)).padStart(2, '0') + ':' + String(Math.floor(r.time % 60)).padStart(2, '0');
+  $('salvage').textContent = r.credits + ' CR';
+  $('hp').textContent = Math.ceil(r.hp) + ' / ' + r.maxhp;
+  $('corehp').textContent = Math.ceil(r.core);
+  $('energy').textContent = Math.ceil(r.energy);
+  $('hpbar').style.width = (100 * r.hp) / r.maxhp + '%';
+  $('corebar').style.width = r.core + '%';
+  $('energybar').style.width = (100 * r.energy) / r.maxenergy + '%';
+  $('flash').style.opacity = r.hurt > 0 ? 0.8 : 0;
+  $('hint').classList.toggle('hidden', r.time > 9);
+  let c = $('minimap').getContext('2d');
+  if (!c) return;
+  c.fillStyle = '#10212a';
+  c.fillRect(0, 0, 100, 100);
+  c.fillStyle = '#283e46';
+  c.fillRect(px(-5.5), 4, 11 * scale, 92);
+  c.fillRect(4, pz(-4), 92, 8 * scale);
+  c.strokeStyle = '#66808a';
+  c.strokeRect(4, 4, 92, 92);
+  for (const o of obstacles) {
+    c.fillStyle = o.kind === 'container' ? '#966949' : o.kind === 'tree' ? '#739259' : '#53676c';
+    c.fillRect(px(o.x - o.w / 2), pz(o.z - o.d / 2), Math.max(1, o.w * scale), Math.max(1, o.d * scale));
+  }
+  for (const gate of gates) {
+    c.fillStyle = r.incoming?.gate === gate ? '#ff7339' : '#b0a380';
+    const wide = Math.abs(gate.z) === extent;
+    c.fillRect(px(gate.x) - (wide ? 3 : 1), pz(gate.z) - (wide ? 1 : 3), wide ? 6 : 2, wide ? 2 : 6);
+  }
+  if (r.incoming) {
+    c.strokeStyle = '#ff884c';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(px(r.incoming.x), pz(r.incoming.z), 3, 0, TAU);
+    c.stroke();
+    c.lineWidth = 1;
+  }
+  c.strokeStyle = '#63ffcd';
+  sites.forEach((site, i) => {
+    if (r.surveyed & (1 << i)) return;
+    c.strokeRect(px(site.x) - 2, pz(site.z) - 2, 4, 4);
+  });
+  c.fillStyle = '#e7c47d';
+  c.beginPath();
+  c.arc(50, 50, 5, 0, TAU);
+  c.fill();
+  c.fillStyle = '#9bd3a1';
+  for (const e of r.enemies) c.fillRect(px(e.x) - 1, pz(e.z) - 1, 3, 3);
+  c.fillStyle = '#ffe2a1';
+  for (const a of r.cells) c.fillRect(px(a.x), pz(a.z), 2, 2);
+  if (r.scan > 0) {
+    c.fillStyle = '#73fff4';
+    for (const a of r.cells)
+      if (Math.hypot(a.x - r.x, a.z - r.z) < r.scan) c.fillRect(px(a.x) - 2, pz(a.z) - 2, 5, 5);
+    c.strokeStyle = '#7edacf';
+    c.beginPath();
+    c.arc(px(r.x), pz(r.z), r.scan * scale, 0, TAU);
+    c.stroke();
+  }
+  c.save();
+  c.translate(px(r.x), pz(r.z));
+  c.rotate(-r.yaw);
+  c.fillStyle = '#c9f8ff';
+  c.beginPath();
+  c.moveTo(0, -5);
+  c.lineTo(3.5, 3);
+  c.lineTo(0, 2);
+  c.lineTo(-3.5, 3);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
