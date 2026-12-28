@@ -1,11 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readProfile, saveProfile } from '../src/profile.js';
-import { purchase, equipPart, selectUnit, build, parts, checkLoadout } from '../src/progression/catalog.js';
+import { profileLevel, readProfile, saveProfile } from '../src/profile.js';
+import {
+  level,
+  purchase,
+  equipPart,
+  selectUnit,
+  build,
+  parts,
+  checkLoadout,
+} from '../src/progression/catalog.js';
 import { prepareRun } from '../src/game/support.js';
 import { makeRun, beginWave, recordResult } from '../src/game/run.js';
 import { step } from '../src/game/simulation.js';
-import { level } from '../src/progression/catalog.js';
 
 const key = 'sector-zero-reborn';
 function memory(raw) {
@@ -176,4 +183,52 @@ test('drone classes pull cells or mitigate damage, with speed and defense applie
   const bastion = deploy('bastion');
   assert.ok(fast.cells[0].x < scout.cells[0].x && scout.cells[0].x < bastion.cells[0].x);
   assert.ok(bastion.hp > scout.hp && scout.scan > bastion.scan);
+});
+
+test('all legacy operator/module combinations survive migration and keep the original pulse emitter', () => {
+  const operators = ['vanguard', 'spectre', 'warden', 'nomad'];
+  const emitters = ['ion', 'nova', 'frost', 'echo'];
+  for (let operator = 0; operator < 4; operator++)
+    for (let module = 0; module < 4; module++) {
+      const s = memory(JSON.stringify({ operator, module, xp: 15000 }));
+      const p = readProfile(s);
+      assert.ok(saveProfile(p, s));
+      const b = readProfile(s);
+      const r = makeRun('mission', b.operator, b.module);
+      prepareRun(r, b);
+      assert.deepEqual([r.op.id, r.mod.id, r.droneLook.id], [operators[operator], emitters[module], 'scout']);
+    }
+});
+
+test('preview retains imported XP in memory if the storage quota is exhausted', () => {
+  const s = memory('{"xp":235}');
+  s.setItem = () => {
+    throw Error('quota');
+  };
+  const p = readProfile(s, true);
+  assert.equal(p.xp, 235);
+  assert.equal(saveProfile(p, s), false);
+  assert.equal(s.getItem(key), '{"xp":235}');
+});
+
+test('long play clamps levels and history while preserving each credited operation once', () => {
+  const p = readProfile(memory());
+  for (let i = 0; i < 100; i++) {
+    const r = makeRun();
+    prepareRun(r, p);
+    beginWave(r);
+    r.wave = 5;
+    r.spawned = r.quota;
+    step(r, 1 / 60, {});
+    recordResult(p, r, true);
+    recordResult(p, r, true);
+  }
+  assert.equal(p.games, 100);
+  assert.equal(p.credits, 6100);
+  assert.equal(p.history.length, 40);
+  assert.equal(p.progress.fieldRewards, 100);
+  assert.equal(p.materials.scrap, 990);
+  assert.equal(level(p.units.operator.vanguard.xp), 30);
+  assert.equal(profileLevel(p), 100);
+  assert.equal(p.inventory.length, 3);
 });
