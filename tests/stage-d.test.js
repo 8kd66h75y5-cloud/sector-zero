@@ -7,6 +7,7 @@ import { step } from '../src/game/simulation.js';
 import { selectUnit, build, equipPart } from '../src/progression/catalog.js';
 import { learn, skills, resetSkills, mutate } from '../src/progression/talents.js';
 import { rewardRows, claim } from '../src/progression/rewards.js';
+import { quote, execute } from '../src/progression/workshop.js';
 
 const key = 'sector-zero-reborn';
 function memory() {
@@ -156,4 +157,25 @@ test('daily and weekly claims are voluntary, unique and resist clock rollback', 
   assert.ok(claim(q, next.token, future));
   assert.equal(claim(q, ready[0].token), false);
   assert.equal(claim(q, next.token), false);
+});
+
+test('research, upgraded gear and learned traits combine in preview, deployment and reload', () => {
+  const s = memory(), p = readProfile(s);
+  p.credits = 200;
+  Object.assign(p.materials, { scrap: 30, circuits: 20, polymer: 10 });
+  const unit = p.units.operator.vanguard;
+  unit.xp = 500;
+  for (const id of ['endurance.reserve', 'endurance.recovery', 'endurance.guard'])
+    assert.ok(learn(unit, 'operator', id));
+  assert.ok(execute(p, quote(p, 'research', 'reinforce')));
+  assert.ok(execute(p, quote(p, 'upgrade', 'field-mk2'), true));
+  assert.ok(equipPart(p, 'operator', 'vanguard', 'helmet', 'field-mk2'));
+  const preview = build(p, 'operator', 'vanguard').stats;
+  assert.equal(preview.hp, 135);
+  assert.equal(preview.defense, 14);
+  assert.ok(saveProfile(p, s));
+  const run = deploy(readProfile(s));
+  assert.deepEqual(run.stats, preview);
+  assert.equal(run.maxhp, 135);
+  assert.equal(run.operatorLook.ranks.helmet, 1);
 });
