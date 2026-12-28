@@ -209,7 +209,8 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
       const swing = Math.sin(phase) * gait;
       let reach = 0;
       for (const { thigh, calf, foot, side } of legs) {
-        const hip = side * swing * (runner ? 0.69 : broad ? 0.32 : 0.46);
+        // Face is local +Z; a raised leg must sweep forward while the planted leg sweeps back.
+        const hip = -side * swing * (runner ? 0.69 : broad ? 0.32 : 0.46);
         const knee = gait * (0.07 + Math.max(0, side * Math.cos(phase)) * (runner ? 1.14 : 0.66));
         thigh.rotation.x = hip;
         calf.rotation.x = knee;
@@ -222,7 +223,7 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
       head.rotation.x = -body.rotation.x * 0.72;
       head.rotation.z = runner ? 0 : 0.05;
       for (const { shoulder, elbow, side } of arms) {
-        shoulder.rotation.x = (runner ? 0.25 : broad ? -0.18 : -0.52) - side * swing * (runner ? 0.83 : 0.35);
+        shoulder.rotation.x = (runner ? 0.25 : broad ? -0.18 : -0.52) + side * swing * (runner ? 0.83 : 0.35);
         elbow.rotation.x = runner ? -1.27 : broad ? -0.48 : -0.36 - side * 0.13;
       }
     }
