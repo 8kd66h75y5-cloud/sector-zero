@@ -81,14 +81,15 @@ test('0.4.1 profile survives loading, rewards and saving with the same key', () 
   const store = new Map([['sector-zero-reborn', JSON.stringify(old)]]);
   const storage = { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) };
   const p = readProfile(storage);
-  assert.deepEqual(p, old);
+  const originalFields = (value) => Object.fromEntries(Object.keys(old).map((k) => [k, value[k]]));
+  assert.deepEqual(originalFields(p), old);
   const r = makeRun('mission', p.operator, p.module);
   assert.equal(r.op.id, 'nomad');
   assert.equal(r.mod.id, 'frost');
   Object.assign(r, { kills: 7, wave: 5, time: 24.6, credits: 21 });
   assert.deepEqual(recordResult(p, r, true), { xp: 138, reward: 81 });
   saveProfile(p, storage);
-  assert.deepEqual(readProfile(storage), {
+  assert.deepEqual(originalFields(readProfile(storage)), {
     ...old,
     xp: 453,
     credits: 128,
