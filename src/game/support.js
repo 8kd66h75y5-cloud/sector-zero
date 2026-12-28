@@ -1,3 +1,4 @@
+import { travelFraction } from './physics.js';
 import { dist } from '../math.js';
 import { build, addPart, appearance } from '../progression/catalog.js';
 
@@ -73,7 +74,7 @@ export function updateSupport(r, dt) {
 // A scan attracts cells in range. The existing pickup/repair logic still handles delivery.
 export function attract(r, cell, dt) {
   const range = dist(r, cell);
-  if (range < 1.6 || range > r.scan) return;
+  if (range < 1.6 || range > r.scan || travelFraction(cell, r, 0.12) < 1) return;
   const d = r.droneStats;
   const f = Math.min(1, (dt * 0.022 * d.speed * (d.defense / 90) * (d.cargo / 75)) / range);
   cell.x += (r.x - cell.x) * f;

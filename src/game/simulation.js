@@ -1,8 +1,10 @@
+import { sites } from './sector.js';
 import { attract, updateSupport } from './support.js';
 import { clamp, dist } from '../math.js';
 import { movePlayer } from './physics.js';
 import { effect, usePulse, stepBolts } from './combat.js';
-import { stepEnemy, spawnEnemy } from './enemies.js';
+import { advanceArrivals } from './arrivals.js';
+import { stepEnemy } from './enemies.js';
 export function step(r, dt, input, random = Math.random) {
   if (r.phase !== 'combat') return;
   dt = clamp(dt, 0, 0.08);
@@ -20,14 +22,17 @@ export function step(r, dt, input, random = Math.random) {
   }
   if (r.stats) updateSupport(r, dt);
   movePlayer(r, dt, input);
-  r.delay -= dt;
-  if (r.spawned < r.quota && r.delay <= 0 && r.enemies.length < 12) {
-    spawnEnemy(r, random);
-    r.delay = Math.max(0.35, 1.05 - r.wave * 0.055);
-  }
+  advanceArrivals(r, dt, random);
   if (input.fire) usePulse(r);
   stepBolts(r, dt);
   for (const e of r.enemies) stepEnemy(r, e, dt);
+  for (let i = 0; i < sites.length; i++) {
+    const site = sites[i];
+    if (r.surveyed & (1 << i) || dist(r, site) >= 1.55) continue;
+    r.surveyed |= 1 << i;
+    r.notice = site.name + ' · +2 заряда';
+    r.cells.push({ id: ++r.nextId, x: site.x, z: site.z, life: 1, value: 2 });
+  }
   for (const c of r.cells) {
     c.life -= dt;
     if (r.scan) attract(r, c, dt);

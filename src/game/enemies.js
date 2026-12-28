@@ -1,36 +1,8 @@
-import { dist, TAU } from '../math.js';
+import { approach } from './navigation.js';
+import { dist } from '../math.js';
 import { variants } from './data.js';
 import { obstacles, blocked, travelFraction, slide } from './physics.js';
-export function spawnEnemy(r, random = Math.random) {
-  const boss = r.wave % 5 === 0 && r.spawned === r.quota - 1;
-  let q = random(),
-    kind = boss ? 'boss' : r.wave >= 3 && q < 0.25 ? 'heavy' : r.wave >= 2 && q < 0.62 ? 'runner' : 'walker';
-  let v = variants[kind];
-  for (let i = 0; i < 32; i++) {
-    let a = random() * TAU,
-      d = 21 + random() * 5,
-      x = Math.sin(a) * d,
-      z = Math.cos(a) * d;
-    if (!blocked(x, z, v.scale * 0.43) && Math.hypot(x - r.x, z - r.z) > 8) {
-      r.enemies.push({
-        id: ++r.nextId,
-        x,
-        z,
-        kind,
-        hp: v.hp + Math.floor((r.wave - 1) / 5),
-        maxhp: v.hp + Math.floor((r.wave - 1) / 5),
-        slow: 0,
-        hit: 0,
-        face: 0,
-        walk: 0,
-        offset: random() * TAU,
-      });
-      r.spawned++;
-      return true;
-    }
-  }
-  return false;
-}
+export { spawnEnemy } from './arrivals.js';
 export function stepEnemy(r, e, dt) {
   const v = variants[e.kind],
     radius = v.scale * 0.36,
@@ -52,7 +24,9 @@ export function stepEnemy(r, e, dt) {
     r.core -= dt * (e.kind === 'boss' ? 11 : e.kind === 'heavy' ? 4 : 2.4);
     return;
   }
-  const angle = chase ? Math.atan2(r.x - e.x, r.z - e.z) : Math.atan2(-e.x, -e.z);
+  if (chase) e.target = null;
+  const target = chase ? r : approach(e, radius, dt);
+  const angle = Math.atan2(target.x - e.x, target.z - e.z);
   const speed = v.speed * (e.slow > 0 ? 0.48 : 1) * (1 + Math.min(0.5, (r.wave - 1) * 0.025));
   // Keep the same side during a detour, even when a few direct steps become possible.
   e.detour = Math.max(0, (e.detour || 0) - dt);

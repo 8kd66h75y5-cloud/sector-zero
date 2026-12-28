@@ -28,15 +28,15 @@ function replay(fps) {
   return r;
 }
 
-test('replays match 0.4.1 combat, movement and energy at 60 Hz', () => {
-  // Values captured from main 274f3c8 using the same input sequence and seed.
+test('Sector 07 replay preserves movement and checks combat after the gate relocation at 60 Hz', () => {
+  // Movement and kill totals are unchanged. The new wave reaches pulse range later.
   const r = replay(60);
   assert.ok(Math.abs(r.x - 15.670416666666657) < 1e-8);
   assert.ok(Math.abs(r.z + 1.5) < 1e-8);
-  assert.ok(Math.abs(r.energy - 90.3333333333328) < 1e-8);
+  assert.ok(Math.abs(r.energy - 100) < 1e-8);
   assert.deepEqual(
     [r.hp, r.core, r.spawned, r.kills, r.credits, r.enemies.length, r.bolts.length, r.phase],
-    [90, 100, 7, 1, 3, 6, 2, 'combat'],
+    [90, 100, 7, 1, 3, 6, 0, 'combat'],
   );
 });
 

@@ -1,19 +1,17 @@
-import { dist } from '../math.js';
-export const obstacles = [
-  { x: -15, z: -12, w: 8, d: 6 },
-  { x: 14, z: -12, w: 7, d: 9 },
-  { x: -18, z: 11, w: 6, d: 9 },
-  { x: 15, z: 12, w: 8, d: 7 },
-  { x: -10, z: 20, w: 5, d: 2.8 },
-  { x: 10, z: -22, w: 5, d: 2.8 },
-  { x: -23, z: -2, w: 3, d: 6 },
-  { x: 23, z: 3, w: 3, d: 6 },
-  { x: -9, z: 5, w: 2.1, d: 2.1 },
-  { x: 8, z: -6, w: 2.1, d: 2.1 },
-];
+import { extent, obstacles, reactorRadius } from './sector.js';
+export { obstacles };
+// Fixed broad phase for the common player, enemy and projectile radii.
+const size = 7,
+  count = Math.ceil((2 * extent) / size);
+const index = (v) => Math.min(count - 1, Math.floor((v + extent) / size));
+const buckets = Array.from({ length: count * count }, () => []);
+for (const o of obstacles) {
+  for (let i = index(o.x - o.w / 2 - 1); i <= index(o.x + o.w / 2 + 1); i++)
+    for (let j = index(o.z - o.d / 2 - 1); j <= index(o.z + o.d / 2 + 1); j++) buckets[i * count + j].push(o);
+}
 export function blocked(x, z, r = 0.36) {
-  if (Math.abs(x) > 28 - r || Math.abs(z) > 28 - r) return true;
-  for (const o of obstacles) {
+  if (Math.abs(x) > extent - r || Math.abs(z) > extent - r) return true;
+  for (const o of r <= 1 ? buckets[index(x) * count + index(z)] : obstacles) {
     let dx = Math.max(Math.abs(x - o.x) - o.w / 2, 0),
       dz = Math.max(Math.abs(z - o.z) - o.d / 2, 0);
     if (dx * dx + dz * dz < r * r) return true;
@@ -21,22 +19,22 @@ export function blocked(x, z, r = 0.36) {
   return false;
 }
 export function slide(a, dx, dz, r = 0.4) {
-  const free = (x, z) => !blocked(x, z, r) && Math.hypot(x, z) > 1.65 + r;
+  const free = (x, z) => !blocked(x, z, r) && Math.hypot(x, z) > reactorRadius + r;
   if (free(a.x + dx, a.z)) a.x += dx;
   if (free(a.x, a.z + dz)) a.z += dz;
 }
 // First contact along a horizontal segment, including the arena edge and reactor.
 // Expand walls by the moving object's clearance so even a short corner crossing counts.
-export function travelFraction(from, to, radius) {
+export function travelFraction(from, to, radius, reactor = true, walls = obstacles) {
   const x = from.x,
     z = from.z,
     dx = to.x - x,
     dz = to.z - z,
-    edge = 28 - radius;
+    edge = extent - radius;
   let limit = 1;
   if (dx) limit = Math.min(limit, (Math.sign(dx) * edge - x) / dx);
   if (dz) limit = Math.min(limit, (Math.sign(dz) * edge - z) / dz);
-  for (const o of obstacles) {
+  for (const o of walls) {
     const w = o.w / 2 + radius,
       h = o.d / 2 + radius;
     if ((!dx && Math.abs(o.x - x) > w) || (!dz && Math.abs(o.z - z) > h)) continue;
@@ -48,17 +46,15 @@ export function travelFraction(from, to, radius) {
       exit = Math.min(tx + sx, tz + sz);
     if (enter <= exit) limit = Math.min(limit, enter);
   }
+  if (!reactor) return Math.max(0, limit);
   const lengthSq = dx * dx + dz * dz,
     dot = x * dx + z * dz;
-  const discriminant = dot * dot - lengthSq * (x * x + z * z - (1.65 + radius) ** 2);
+  const discriminant = dot * dot - lengthSq * (x * x + z * z - (reactorRadius + radius) ** 2);
   if (dot < 0 && discriminant > 0) limit = Math.min(limit, (-dot - Math.sqrt(discriminant)) / lengthSq);
   return Math.max(0, limit);
 }
 export function clearPath(a, b) {
-  let n = Math.max(1, Math.ceil(dist(a, b) / 0.65));
-  for (let i = 1; i < n; i++)
-    if (blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, 0.06)) return false;
-  return true;
+  return travelFraction(a, b, 0.06, false) === 1;
 }
 
 export function movePlayer(r, dt, input) {
