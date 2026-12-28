@@ -1,6 +1,9 @@
 import { $ } from './dom.js';
 import { TAU } from '../math.js';
-import { obstacles } from '../game/physics.js';
+import { obstacles, extent, sites, gates } from '../game/sector.js';
+const scale = 46 / extent;
+const px = (x) => 50 + x * scale;
+const pz = (z) => 50 + z * scale;
 export function updateHUD(run) {
   if (!run) return;
   let r = run;
@@ -30,10 +33,33 @@ export function updateHUD(run) {
   if (!c) return;
   c.fillStyle = '#10212a';
   c.fillRect(0, 0, 100, 100);
-  let px = (x) => 50 + x * 1.65,
-    pz = (z) => 50 - z * 1.65;
-  c.fillStyle = '#3b525a';
-  for (const o of obstacles) c.fillRect(px(o.x - o.w / 2), pz(o.z + o.d / 2), o.w * 1.65, o.d * 1.65);
+  c.fillStyle = '#283e46';
+  c.fillRect(px(-5.5), 4, 11 * scale, 92);
+  c.fillRect(4, pz(-4), 92, 8 * scale);
+  c.strokeStyle = '#66808a';
+  c.strokeRect(4, 4, 92, 92);
+  for (const o of obstacles) {
+    c.fillStyle = o.kind === 'container' ? '#966949' : o.kind === 'tree' ? '#739259' : '#53676c';
+    c.fillRect(px(o.x - o.w / 2), pz(o.z - o.d / 2), Math.max(1, o.w * scale), Math.max(1, o.d * scale));
+  }
+  for (const gate of gates) {
+    c.fillStyle = r.incoming?.gate === gate ? '#ff7339' : '#b0a380';
+    const wide = Math.abs(gate.z) === extent;
+    c.fillRect(px(gate.x) - (wide ? 3 : 1), pz(gate.z) - (wide ? 1 : 3), wide ? 6 : 2, wide ? 2 : 6);
+  }
+  if (r.incoming) {
+    c.strokeStyle = '#ff884c';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(px(r.incoming.x), pz(r.incoming.z), 3, 0, TAU);
+    c.stroke();
+    c.lineWidth = 1;
+  }
+  c.strokeStyle = '#63ffcd';
+  sites.forEach((site, i) => {
+    if (r.surveyed & (1 << i)) return;
+    c.strokeRect(px(site.x) - 2, pz(site.z) - 2, 4, 4);
+  });
   c.fillStyle = '#e7c47d';
   c.beginPath();
   c.arc(50, 50, 5, 0, TAU);
@@ -48,11 +74,19 @@ export function updateHUD(run) {
       if (Math.hypot(a.x - r.x, a.z - r.z) < r.scan) c.fillRect(px(a.x) - 2, pz(a.z) - 2, 5, 5);
     c.strokeStyle = '#7edacf';
     c.beginPath();
-    c.arc(px(r.x), pz(r.z), r.scan * 1.65, 0, TAU);
+    c.arc(px(r.x), pz(r.z), r.scan * scale, 0, TAU);
     c.stroke();
   }
+  c.save();
+  c.translate(px(r.x), pz(r.z));
+  c.rotate(-r.yaw);
   c.fillStyle = '#c9f8ff';
   c.beginPath();
-  c.arc(px(r.x), pz(r.z), 3, 0, TAU);
+  c.moveTo(0, -5);
+  c.lineTo(3.5, 3);
+  c.lineTo(0, 2);
+  c.lineTo(-3.5, 3);
+  c.closePath();
   c.fill();
+  c.restore();
 }
