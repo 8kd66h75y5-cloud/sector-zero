@@ -1,9 +1,19 @@
+import { validResearch, recipes } from './progression/technology.js';
 import { operators, modules } from './game/data.js';
 import { parts, roster, checkLoadout, addPart, ownsPart } from './progression/catalog.js';
 
 const KEY = 'sector-zero-reborn';
-const PREVIEW = KEY + '-preview-06a';
-const VERSION = 1;
+const PREVIEW = KEY + '-preview-07a';
+const VERSION = 2;
+function withWorkshop(p) {
+  return {
+    ...p,
+    schemaVersion: VERSION,
+    technologies: [],
+    blueprints: [],
+    workshop: { revision: 0, craft: 0, upgrade: 0, recycle: 0 },
+  };
+}
 const sources = new WeakMap();
 // Historical indices are a wire format, independent of future catalog order.
 const legacyOperators = ['vanguard', 'spectre', 'warden', 'nomad'];
@@ -39,10 +49,15 @@ function migrate(saved) {
     p.units[kind] = {};
     for (const { id } of entities) p.units[kind][id] = { xp: 0, loadout: {} };
   }
-  return p;
+  return withWorkshop(p);
 }
 
-function valid(p) {
+function valid(p, old = false) {
+  if (
+    !validResearch(p) ||
+    !['revision', 'craft', 'upgrade', 'recycle'].every((k) => counter(p.workshop?.[k]))
+  )
+    return false;
   if (!isRecord(p) || p.schemaVersion !== VERSION) return false;
   if (!['credits', 'xp', 'games', 'best'].every((k) => counter(p[k]))) return false;
   if (
@@ -66,10 +81,29 @@ function valid(p) {
   for (const item of p.inventory) {
     if (typeof item?.itemId !== 'string' || !Object.hasOwn(parts, item.itemId) || ids.has(item.itemId))
       return false;
-    if (item.upgradeRank !== 0 || typeof item.locked !== 'boolean') return false;
+    if (
+      !counter(item.upgradeRank) ||
+      item.upgradeRank > (!old && Object.hasOwn(recipes, item.itemId) ? 3 : 0) ||
+      typeof item.locked !== 'boolean'
+    )
+      return false;
+    const recipe = recipes[item.itemId];
+    if (old && recipe && parts[item.itemId].price !== 0 && item.itemId !== 'scout-pack') return false;
+    if (
+      recipe?.craft &&
+      parts[item.itemId].price !== 0 &&
+      item.itemId !== 'scout-pack' &&
+      !p.blueprints.includes(item.itemId)
+    )
+      return false;
     ids.add(item.itemId);
   }
-  if (Object.entries(parts).some(([id, item]) => item.price === 0 && !ids.has(id))) return false;
+  if (
+    Object.entries(parts).some(
+      ([id, item]) => item.price === 0 && !ids.has(id) && (old || !p.blueprints.includes(id)),
+    )
+  )
+    return false;
   if (!modules.some((m) => m.id === p.moduleId)) return false;
   for (const [kind, entities] of Object.entries(roster)) {
     const owned = kind === 'operator' ? p.unlocked : p.droneIds;
@@ -84,13 +118,17 @@ function valid(p) {
     if (!isRecord(units)) return false;
     for (const { id } of entities) {
       const u = units[id];
-      if (!counter(u?.xp) || !isRecord(u.loadout) || checkLoadout(kind, id, u.loadout).error) return false;
+      if (!counter(u?.xp) || !isRecord(u.loadout) || checkLoadout(kind, id, u.loadout, p).error) return false;
       if (!Object.values(u.loadout).every((key) => ids.has(key))) return false;
     }
   }
   if (!legacyOperators.every((id) => p.unlocked.includes(id)) || !p.droneIds.includes('scout')) return false;
   const earned = p.progress.fieldRewards > 0;
-  return earned === p.droneIds.includes('bastion') && earned === ownsPart(p, 'scout-pack');
+  if (earned !== p.droneIds.includes('bastion')) return false;
+  if (earned && !ownsPart(p, 'scout-pack')) return false;
+  if (!earned && ownsPart(p, 'aurora')) return false;
+  if (!earned && ownsPart(p, 'scout-pack') && !p.blueprints.includes('scout-pack')) return false;
+  return true;
 }
 
 export function readProfile(storage, preview = false) {
@@ -98,6 +136,7 @@ export function readProfile(storage, preview = false) {
   let raw = null,
     profile,
     legacy = false,
+    previous = false,
     blocked = false;
   try {
     const store = storage ?? localStorage;
@@ -111,8 +150,11 @@ export function readProfile(storage, preview = false) {
       ['units', 'inventory', 'progress', 'materials', 'droneId', 'operatorId'].some((k) => k in saved)
     )
       throw Error('schema');
-    profile = legacy ? migrate(saved) : saved;
-    if (!valid(profile)) throw Error('schema');
+    previous = saved.schemaVersion === 1;
+    if ((legacy || previous) && ['workshop', 'technologies', 'blueprints'].some((k) => k in saved))
+      throw Error('schema');
+    profile = legacy ? migrate(saved) : previous ? withWorkshop(saved) : saved;
+    if (!valid(profile, previous)) throw Error('schema');
     // Keep an isolated copy even if the first preview visit ends without a game.
     if (preview && raw === null) {
       try {
@@ -129,7 +171,13 @@ export function readProfile(storage, preview = false) {
   }
   profile.operator = operators.findIndex((x) => x.id === profile.operatorId);
   profile.module = modules.findIndex((x) => x.id === profile.moduleId);
-  sources.set(profile, { key, raw, blocked, legacy: raw !== null && !preview && legacy });
+  sources.set(profile, {
+    key,
+    raw,
+    blocked,
+    backup:
+      raw !== null && !preview && (legacy || previous) ? (legacy ? '.backup-v05' : '.backup-v06a') : null,
+  });
   return profile;
 }
 export function readOnly(profile) {
@@ -145,14 +193,14 @@ export function saveProfile(profile, storage) {
       return false;
     }
     const next = JSON.stringify(profile);
-    if (source.legacy) {
-      const backup = source.key + '.backup-v05';
+    if (source.backup) {
+      const backup = source.key + source.backup;
       if (store.getItem(backup) == null) store.setItem(backup, source.raw);
       if (store.getItem(backup) !== source.raw) return false;
     }
     store.setItem(source.key, next);
     source.raw = next;
-    source.legacy = false;
+    source.backup = null;
     return true;
   } catch {
     return false;

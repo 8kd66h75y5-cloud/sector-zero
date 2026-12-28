@@ -1,3 +1,4 @@
+import { technologies, recipes } from './technology.js';
 import { operators } from '../game/data.js';
 
 export const level = (xp) => Math.min(30, 1 + Math.floor(xp / 100));
@@ -25,12 +26,31 @@ export const drones = [
 ];
 export const roster = { operator: operators, drone: drones };
 export const slots = {
-  operator: { helmet: 'Шлем', pack: 'Рюкзак' },
-  drone: { frame: 'Корпус', rotor: 'Роторы' },
+  operator: { helmet: 'Шлем', pack: 'Рюкзак', suit: 'Костюм' },
+  drone: { frame: 'Корпус', rotor: 'Роторы', battery: 'Батарея', sensor: 'Сенсор', core: 'Ядро' },
 };
 export const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный', 'Мифический'];
-// Each ID also selects the corresponding visual attachment. null price = milestone only.
+// Each ID also selects the corresponding visual attachment. null price = craft or milestone.
 export const parts = {
+  'cell-a2': {
+    slot: 'battery',
+    name: 'Cell A2',
+    rarity: 1,
+    price: null,
+    load: 12,
+    percent: { autonomy: 12 },
+  },
+  trio: { slot: 'sensor', name: 'Trio', rarity: 1, price: null, load: 8, percent: { vision: 12 } },
+  'vanguard-mk3': {
+    slot: 'suit',
+    name: 'Vanguard MK3',
+    rarity: 3,
+    price: null,
+    load: 56,
+    flat: { defense: 25 },
+    percent: { speed: -4 },
+  },
+  aurora: { slot: 'core', name: 'Aurora', rarity: 4, price: null, load: 8, percent: { energy: 25 } },
   'field-mk2': {
     slot: 'helmet',
     name: 'Field MK2',
@@ -97,12 +117,13 @@ export function selectUnit(p, kind, id) {
 }
 export function purchase(p, id) {
   const item = parts[id];
-  if (!Number.isInteger(item?.price) || p.credits < item.price || ownsPart(p, id)) return false;
+  if (!Number.isInteger(item?.price) || item.price <= 0 || p.credits < item.price || ownsPart(p, id))
+    return false;
   p.credits -= item.price;
   addPart(p, id);
   return true;
 }
-export function checkLoadout(kind, id, loadout) {
+export function checkLoadout(kind, id, loadout, p) {
   let load = 0,
     capacity = 100,
     error = '';
@@ -112,7 +133,7 @@ export function checkLoadout(kind, id, loadout) {
       return { load, capacity, error: 'Неверный слот' };
     if (part.only && part.only !== id) error = 'Только для ' + part.only.toUpperCase();
     load += part.load;
-    capacity += part.flat?.capacity || 0;
+    capacity += partEffect(key, p ? rankOf(p, key) : 0).flat?.capacity || 0;
   }
   if (load > capacity) error = 'Перегрузка на ' + (load - capacity);
   return { load, capacity, error };
@@ -124,7 +145,7 @@ export function equipPart(p, kind, id, slot, key) {
   if (key === null) delete next[slot];
   else if (ownsPart(p, key) && parts[key]?.slot === slot) next[slot] = key;
   else return false;
-  if (checkLoadout(kind, id, next).error) return false;
+  if (checkLoadout(kind, id, next, p).error) return false;
   unit.loadout = next;
   return true;
 }
@@ -132,7 +153,7 @@ export function equipPart(p, kind, id, slot, key) {
 function baseStats(kind, u) {
   if (kind === 'drone') {
     const { defense, speed, autonomy, vision, cargo } = u;
-    return { defense, speed, autonomy, vision, cargo };
+    return { defense, speed, autonomy, vision, cargo, energy: 100 };
   }
   return {
     hp: u.hp,
@@ -143,6 +164,22 @@ function baseStats(kind, u) {
     capacity: 100,
   };
 }
+export function rankOf(p, id) {
+  return p.inventory.find((x) => x.itemId === id)?.upgradeRank ?? 0;
+}
+export function appearance(p, id, unit) {
+  const loadout = { ...unit.loadout };
+  const ranks = {};
+  for (const [slot, key] of Object.entries(loadout)) ranks[slot] = rankOf(p, key);
+  return { id, loadout, ranks };
+}
+export function partEffect(id, rank = 0) {
+  const item = parts[id],
+    recipe = recipes[id];
+  if (!rank || !recipe) return item;
+  const type = item.flat?.[recipe.stat] !== undefined ? 'flat' : 'percent';
+  return { ...item, [type]: { ...item[type], [recipe.stat]: item[type][recipe.stat] + recipe.step * rank } };
+}
 // Preview and deployment use one calculation. Never modify catalog values.
 export function build(p, kind, id, unit = p.units[kind][id]) {
   const base = baseStats(
@@ -151,7 +188,8 @@ export function build(p, kind, id, unit = p.units[kind][id]) {
   );
   const stats = {},
     limited = [];
-  const effects = Object.values(unit.loadout).map((key) => parts[key]);
+  const effects = Object.values(unit.loadout).map((key) => partEffect(key, rankOf(p, key)));
+  for (const t of technologies) if (t[kind] && p.technologies.includes(t.id)) effects.push(t[kind]);
   for (const [key, value] of Object.entries(base)) {
     let flat = 0,
       percent = 0;

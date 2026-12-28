@@ -33,6 +33,7 @@ export function step(r, dt, input, random = Math.random) {
     if (r.scan) attract(r, c, dt);
     if (dist(r, c) < 1.6) {
       c.life = 0;
+      if (r.stats) r.cellsCollected += c.value;
       r.credits += c.value * 2;
       r.energy = Math.min(r.maxenergy, r.energy + 18 * c.value);
       r.core = Math.min(100, r.core + (r.op.id === 'warden' ? 5 : 2) * c.value);
