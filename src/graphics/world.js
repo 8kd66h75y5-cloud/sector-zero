@@ -1,16 +1,25 @@
-import { obstacles, blocked } from '../game/physics.js';
+import { extent } from '../game/sector.js';
+import { industrialYard, createSignals } from './industry.js';
 import { TAU } from '../math.js';
-export function createWorld(THREE, renderer, { geos, mat, mesh, box }) {
+export function createWorld(THREE, renderer, primitives) {
+  const { geos, mat, mesh, box } = primitives;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#a1b7bb');
   scene.fog = new THREE.FogExp2('#9aadb1', 0.018);
   let hemi = new THREE.HemisphereLight('#d8eff7', '#4b4a39', 2.05);
   scene.add(hemi);
   let sun = new THREE.DirectionalLight('#ffdfad', 3.1);
-  sun.position.set(-20, 32, 14);
+  sun.position.set(-40, 64, 28);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 85 });
+  Object.assign(sun.shadow.camera, {
+    left: -extent * 1.35,
+    right: extent * 1.35,
+    top: extent * 1.35,
+    bottom: -extent * 1.35,
+    near: 1,
+    far: 148,
+  });
   sun.shadow.bias = -0.00015;
   sun.shadow.normalBias = 0.035;
   scene.add(sun, sun.target);
@@ -66,10 +75,11 @@ export function createWorld(THREE, renderer, { geos, mat, mesh, box }) {
       metalness: 0.1,
     });
   const batches = new Map();
+  const luminous = new THREE.MeshBasicMaterial({ toneMapped: false });
   function batch(g, x, y, z, w, h, d, c, rot = 0, metal = 0, glow = false) {
-    const k = [g, c, metal, glow].join();
-    if (!batches.has(k)) batches.set(k, { g, m: mat(c, metal, 0.78, glow), rows: [] });
-    batches.get(k).rows.push([x, y, z, w, h, d, rot]);
+    const k = [g, metal, glow].join();
+    if (!batches.has(k)) batches.set(k, { g, m: glow ? luminous : mat('#ffffff', metal, 0.78), rows: [] });
+    batches.get(k).rows.push([x, y, z, w, h, d, rot, c]);
   }
   function B(x, y, z, w, h, d, c, r = 0, metal = 0, glow = false) {
     batch('box', x, y, z, w, h, d, c, r, metal, glow);
@@ -84,9 +94,10 @@ export function createWorld(THREE, renderer, { geos, mat, mesh, box }) {
         dummy.rotation.set(0, v[6], 0);
         dummy.updateMatrix();
         o.setMatrixAt(i, dummy.matrix);
+        o.setColorAt(i, new THREE.Color(v[7]));
       });
       o.instanceMatrix.needsUpdate = true;
-      o.castShadow = true;
+      o.castShadow = b.m !== luminous;
       o.receiveShadow = true;
       parent.add(o);
     }
@@ -114,95 +125,16 @@ export function createWorld(THREE, renderer, { geos, mat, mesh, box }) {
     B(x + 0.5, h + 1.4, z, 0.1, 1.5, 0.1, '#4e6067');
   }
   box(yard, 0, -0.18, 0, 100, 0.32, 100, groundMat, 0, false);
-  box(yard, 0, 0.015, 0, 11, 0.05, 60, roadMat, 0, false);
-  box(yard, 0, 0.017, 0, 60, 0.05, 8, roadMat, 0, false);
-  for (let i = -27; i <= 27; i += 4) {
+  box(yard, 0, 0.015, 0, 11, 0.05, extent * 2, roadMat, 0, false);
+  box(yard, 0, 0.017, 0, extent * 2, 0.05, 8, roadMat, 0, false);
+  for (let i = -extent + 2; i < extent; i += 4) {
     B(0, 0.05, i, 0.12, 0.022, 1.7, '#c6bda1');
     B(i, 0.052, 0, 1.7, 0.022, 0.12, '#c6bda1');
   }
-  for (const x of [-5.7, 5.7]) B(x, 0.08, 0, 0.32, 0.16, 56, '#9b9f91');
-  for (const z of [-4.25, 4.25]) B(0, 0.08, z, 56, 0.16, 0.32, '#9b9f91');
-  for (let i = 0; i < 4; i++) {
-    let o = obstacles[i];
-    building(o.x, o.z, o.w, o.d, 6 + (i % 3) * 2, i);
-  }
-  function container(o, col) {
-    B(o.x, 1.16, o.z, o.w, 2.32, o.d, col);
-    B(o.x, 2.35, o.z, o.w + 0.1, 0.12, o.d + 0.1, '#526169');
-    for (let x = -o.w / 2 + 0.3; x < o.w / 2; x += 0.5) {
-      for (let k of [-1, 1]) B(o.x + x, 1.15, o.z + k * (o.d / 2 + 0.03), 0.07, 2.1, 0.07, '#53666a');
-    }
-    for (let k of [-1, 1]) B(o.x + k * (o.w / 2 + 0.03), 1.15, o.z, 0.06, 2.1, o.d * 0.75, '#617378');
-  }
-  container(obstacles[4], '#75836c');
-  container(obstacles[5], '#967953');
-  container(obstacles[6], '#697f89');
-  container(obstacles[7], '#83665d');
-  for (let i = 8; i < 10; i++) {
-    let o = obstacles[i];
-    B(o.x, 0.52, o.z, o.w, 1.04, o.d, '#6c7776');
-    B(o.x, 1.07, o.z, o.w + 0.14, 0.12, o.d + 0.14, '#92998b');
-    for (let k of [-1, 1]) B(o.x + k * 0.7, 0.56, o.z + o.d / 2 + 0.03, 0.12, 0.95, 0.07, '#445760');
-  }
-  for (let x = -36; x <= 36; x += 9) {
-    building(x, -36, 7, 6, 6 + random() * 11, Math.floor(random() * 3));
-    building(x, 36, 7, 6, 5 + random() * 9, Math.floor(random() * 3));
-  }
-  for (let z = -26; z <= 26; z += 13) {
-    building(-36, z, 7, 9, 7 + random() * 10, 1);
-    building(36, z, 7, 9, 6 + random() * 9, 2);
-  }
-  for (let i = -28; i <= 28; i += 3.5) {
-    for (let z of [-29, 29]) {
-      B(i, 1, z, 0.13, 2, 0.13, '#57666b');
-      B(i, 1.65, z, 3.4, 0.045, 0.045, '#758183');
-      B(i, 0.65, z, 3.4, 0.045, 0.045, '#758183');
-    }
-    for (let x of [-29, 29]) {
-      B(x, 1, i, 0.13, 2, 0.13, '#57666b');
-      B(x, 1.65, i, 0.045, 0.045, 3.4, '#758183');
-      B(x, 0.65, i, 0.045, 0.045, 3.4, '#758183');
-    }
-  }
-  for (let i = 0; i < 28; i++) {
-    let x = (random() - 0.5) * 53,
-      z = (random() - 0.5) * 53;
-    if (Math.abs(x) < 6 || Math.abs(z) < 5 || blocked(x, z, 0.8)) continue;
-    batch('cyl', x, 0.7, z, 0.14, 1.4, 0.14, '#716955');
-    batch('cone', x, 1.8, z, 0.8, 1.7, 0.8, '#72846e');
-    batch('cone', x, 2.4, z, 0.62, 1.4, 0.62, '#899982');
-  }
-  for (let i = 0; i < 160; i++) {
-    let x = (random() - 0.5) * 55,
-      z = (random() - 0.5) * 55;
-    if (blocked(x, z, 0.3) || Math.hypot(x, z) < 4) continue;
-    let onRoad = Math.abs(x) < 5 || Math.abs(z) < 4;
-    if (onRoad) {
-      B(x, 0.052, z, 0.06 + random() * 0.2, 0.018, 0.3 + random() * 0.9, '#353f43', random() * TAU);
-    } else {
-      B(
-        x,
-        0.06,
-        z,
-        0.13 + random() * 0.45,
-        0.09 + random() * 0.16,
-        0.13 + random() * 0.4,
-        random() > 0.5 ? '#909487' : '#636e6e',
-        random() * TAU,
-      );
-    }
-  }
-  for (let z of [-22, -10, 10, 22])
-    for (let x of [-6.6, 6.6]) {
-      B(x, 2.0, z, 0.12, 4, 0.12, '#53626b');
-      B(x + Math.sign(x) * -0.4, 4, z, 0.9, 0.13, 0.2, '#687983');
-      B(x + Math.sign(x) * -0.65, 3.91, z, 0.38, 0.07, 0.22, '#fff0c1', 0, 0, true);
-    }
-  for (let i = -27; i < 28; i += 1.4) {
-    B(i, 0.055, -25, 0.8, 0.075, 2.0, '#5c5b52');
-  }
-  for (let z of [-25.7, -24.3]) B(0, 0.12, z, 56, 0.13, 0.09, '#737d80', 0, 0.6);
-  flush(yard);
+  for (const x of [-5.7, 5.7]) B(x, 0.08, 0, 0.32, 0.16, extent * 2, '#9b9f91');
+  for (const z of [-4.25, 4.25]) B(0, 0.08, z, extent * 2, 0.16, 0.32, '#9b9f91');
+  const details = industrialYard(THREE, yard, { B, batch, building, random, flush });
+  const signals = createSignals(THREE, yard, primitives);
   const reactor = new THREE.Group();
   yard.add(reactor);
   mesh(reactor, 'cyl', 0, 0.16, 0, 2.15, 0.32, 2.15, mat('#495b65', 0.4));
@@ -257,5 +189,5 @@ export function createWorld(THREE, renderer, { geos, mat, mesh, box }) {
   bayLight.position.set(3, 3, 2);
   hangar.add(bayLight);
 
-  return { scene, hemi, sun, yard, hangar, dynamic, coreRing, ring2, coreLight };
+  return { scene, hemi, sun, yard, hangar, dynamic, coreRing, ring2, coreLight, details, signals };
 }

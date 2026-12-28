@@ -30,6 +30,8 @@ export function makeRun(mode = 'mission', oi = 0, mi = 0) {
     time: 0,
     phase: 'combat',
     delay: 0.4,
+    incoming: null,
+    surveyed: 0,
     fire: 0,
     boost: 0,
     boostWait: 0,
@@ -51,6 +53,7 @@ export function beginWave(r) {
   r.spawned = 0;
   r.cleared = 0;
   r.delay = 0.35;
+  r.incoming = null;
   r.notice = 'ВОЛНА ' + r.wave;
 }
 export function applyPerk(r, id) {

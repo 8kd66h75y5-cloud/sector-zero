@@ -1,3 +1,7 @@
+import { createCrowd } from './crowd.js';
+import { crowdLimit } from '../game/arrivals.js';
+import { createBudget, graphics } from './quality.js';
+import { travelFraction } from '../game/physics.js';
 import { variants } from '../game/data.js';
 import { TAU } from '../math.js';
 import { createCamera } from './camera.js';
@@ -24,11 +28,9 @@ export function makeEngine(
 
   const primitives = createPrimitives(THREE);
   const { mesh, mat } = primitives;
-  const { scene, hemi, sun, yard, hangar, dynamic, coreRing, ring2, coreLight } = createWorld(
-    THREE,
-    renderer,
-    primitives,
-  );
+  const { scene, hemi, sun, yard, hangar, dynamic, coreRing, ring2, coreLight, details, signals } =
+    createWorld(THREE, renderer, primitives);
+  const crowd = overrides?.enemy ? null : createCrowd(THREE, dynamic, crowdLimit);
   const models = createVisuals(proceduralModels(THREE, primitives), overrides, appearance);
   const view = createCamera(THREE);
   const { camera } = view;
@@ -104,28 +106,28 @@ export function makeEngine(
         m.delete(id);
       }
   }
+  let budget = createBudget(),
+    detail = true;
+  function adapt(elapsed) {
+    if (getQuality() === 'auto' && budget.sample(elapsed)) resize();
+  }
   function quality() {
-    let q = getQuality();
-    renderer.setPixelRatio(
-      q === 'low'
-        ? Math.min(devicePixelRatio || 1, 0.9)
-        : q === 'ultra'
-          ? Math.min(devicePixelRatio || 1, 2)
-          : Math.min(devicePixelRatio || 1, 1.35),
-    );
-    renderer.shadowMap.enabled = q !== 'low';
-    sun.shadow.mapSize.set(q === 'ultra' ? 2048 : 1024, q === 'ultra' ? 2048 : 1024);
-    if (sun.shadow.map) {
-      sun.shadow.map.dispose();
-      sun.shadow.map = null;
-    }
+    budget = createBudget();
     resize();
   }
   function resize() {
     if (renderer.getContext().isContextLost()) return;
-    let w = Math.max(1, innerWidth),
+    const w = Math.max(1, innerWidth),
       h = Math.max(1, innerHeight);
-    renderer.setSize(w, h, false);
+    const settings = graphics(getQuality(), budget.level, w, h, devicePixelRatio || 1);
+    renderer.shadowMap.enabled = settings.shadows;
+    if (sun.shadow.mapSize.x !== settings.shadowSize) {
+      sun.shadow.mapSize.set(settings.shadowSize, settings.shadowSize);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    details.visible = detail = settings.detail;
+    renderer.setDrawingBufferSize(w, h, settings.ratio);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     turntable = undefined;
@@ -134,7 +136,7 @@ export function makeEngine(
   quality();
   function render(r, t, dt) {
     const game = !!r;
-    const effects = getQuality() !== 'low' && !reducedMotion.matches && getEffects();
+    const effects = detail && !reducedMotion.matches && getEffects();
     yard.visible = game;
     hangar.visible = !game;
     dynamic.visible = game;
@@ -208,10 +210,14 @@ export function makeEngine(
         look: r.operatorLook,
         effects,
       });
+      signals(r);
+      const sideX = Math.cos(r.face) * 1.28,
+        sideZ = -Math.sin(r.face) * 1.28;
+      const clearance = travelFraction(r, { x: r.x + sideX, z: r.z + sideZ }, 0.5);
       drone.position.set(
-        r.x + Math.cos(r.face) * 1.28,
+        r.x + sideX * clearance,
         1.63 + r.y + (effects ? Math.sin(t * 3) * 0.1 : 0),
-        r.z - Math.sin(r.face) * 1.28,
+        r.z + sideZ * clearance,
       );
       drone.scale.setScalar(0.58);
       models.animate(drone, { time: t, dt, preview: false, look: r.droneLook, effects });
@@ -229,6 +235,8 @@ export function makeEngine(
           o.scale.setScalar(variants[e.kind].scale * (e.hit > 0 ? 1.035 : 1));
         },
       );
+      view.follow(r, dt);
+      crowd?.(enemyMeshes.values(), camera, renderer.shadowMap.enabled);
       syncMap(
         cellMeshes,
         r.cells,
@@ -291,8 +299,6 @@ export function makeEngine(
       coreRing.rotation.z = t * 0.65;
       ring2.scale.setScalar(2.5 + Math.sin(t * 2) * 0.08);
       coreLight.intensity = 1.5 + (2 * r.core) / 100;
-
-      view.follow(r, dt);
     }
     renderer.render(scene, camera);
   }
@@ -306,5 +312,5 @@ export function makeEngine(
   });
   // Registered after Three.js has installed its own context restoration handler.
   renderer.domElement.addEventListener('webglcontextrestored', onRestored);
-  return { reset, quality, render, renderer };
+  return { reset, quality, adapt, render, renderer };
 }
