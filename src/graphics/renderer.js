@@ -244,12 +244,16 @@ export function makeEngine(
         enemyMeshes,
         r.enemies,
         (e) => {
-          let a = models.create('enemy', { id: e.kind, ...variants[e.kind] });
+          let a = models.create('enemy', {
+            id: e.kind,
+            ...variants[e.kind],
+            cosmeticSeed: (e.id * 17 + 5) % 36,
+          });
           a.scale.setScalar(variants[e.kind].scale);
           return a;
         },
         (o, e) => {
-          o.position.set(e.x, Math.sin(e.walk * 2) * 0.022, e.z);
+          o.position.set(e.x, 0, e.z);
           models.animate(o, { time: e.walk + e.offset, dt, speed: 1, face: e.face, hit: e.hit > 0 });
           o.scale.setScalar(variants[e.kind].scale * (e.hit > 0 ? 1.035 : 1));
         },
