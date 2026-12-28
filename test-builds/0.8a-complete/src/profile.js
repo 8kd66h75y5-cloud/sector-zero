@@ -1,0 +1,211 @@
+import { validResearch, recipes } from './progression/technology.js';
+import { operators, modules, variants } from './game/data.js';
+import { parts, roster, checkLoadout, addPart, ownsPart } from './progression/catalog.js';
+
+const KEY = 'sector-zero-reborn';
+const PREVIEW = KEY + '-preview-07b';
+const VERSION = 2;
+function withWorkshop(p) {
+  return {
+    ...p,
+    schemaVersion: VERSION,
+    technologies: [],
+    blueprints: [],
+    workshop: { revision: 0, craft: 0, upgrade: 0, recycle: 0 },
+  };
+}
+const sources = new WeakMap();
+// Historical indices are a wire format, independent of future catalog order.
+const legacyOperators = ['vanguard', 'spectre', 'warden', 'nomad'];
+const legacyModules = ['ion', 'nova', 'frost', 'echo'];
+const isRecord = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const counter = (x) => Number.isSafeInteger(x) && x >= 0;
+export const profileLevel = (p) => Math.min(100, 1 + Math.floor(p.xp / 100));
+
+function migrate(saved) {
+  const p = {
+    xp: 0,
+    credits: 0,
+    best: 0,
+    games: 0,
+    history: [],
+    quality: 'auto',
+    sound: true,
+    ...saved,
+    schemaVersion: VERSION,
+    units: {},
+    effects: true,
+    unlocked: [...legacyOperators],
+    droneIds: ['scout'],
+    operatorId: legacyOperators[saved.operator ?? 0],
+    moduleId: legacyModules[saved.module ?? 0],
+    droneId: 'scout',
+    inventory: [],
+    materials: { scrap: 0, circuits: 0, polymer: 0, crystal: 0 },
+    progress: { fieldRewards: 0 },
+  };
+  for (const [id, item] of Object.entries(parts)) if (item.price === 0) addPart(p, id);
+  for (const [kind, entities] of Object.entries(roster)) {
+    p.units[kind] = {};
+    for (const { id } of entities) p.units[kind][id] = { xp: 0, loadout: {} };
+  }
+  return withWorkshop(p);
+}
+
+function valid(p, old = false) {
+  if (
+    !validResearch(p) ||
+    !['revision', 'craft', 'upgrade', 'recycle'].every((k) => counter(p.workshop?.[k]))
+  )
+    return false;
+  if (!isRecord(p) || p.schemaVersion !== VERSION) return false;
+  if (!['credits', 'xp', 'games', 'best'].every((k) => counter(p[k]))) return false;
+  if (
+    !Array.isArray(p.history) ||
+    !p.history.every(
+      (row) =>
+        isRecord(row) &&
+        ['wave', 'kills', 'time', 'reward', 'xp'].every((k) => !(k in row) || Number.isFinite(row[k])),
+    )
+  )
+    return false;
+  if (
+    !['auto', 'low', 'ultra'].includes(p.quality) ||
+    typeof p.sound !== 'boolean' ||
+    typeof p.effects !== 'boolean'
+  )
+    return false;
+  if (!['scrap', 'circuits', 'polymer', 'crystal'].every((k) => counter(p.materials?.[k]))) return false;
+  if (!counter(p.progress?.fieldRewards) || !Array.isArray(p.inventory)) return false;
+  const archive = p.progress.archive;
+  if (archive !== undefined && (!isRecord(archive) ||
+      Object.entries(archive).some(([id, n]) => !Object.hasOwn(variants, id) || !counter(n)))) return false;
+  const ids = new Set();
+  for (const item of p.inventory) {
+    if (typeof item?.itemId !== 'string' || !Object.hasOwn(parts, item.itemId) || ids.has(item.itemId))
+      return false;
+    if (
+      !counter(item.upgradeRank) ||
+      item.upgradeRank > (!old && Object.hasOwn(recipes, item.itemId) ? 3 : 0) ||
+      typeof item.locked !== 'boolean'
+    )
+      return false;
+    const recipe = recipes[item.itemId];
+    if (old && recipe && parts[item.itemId].price !== 0 && item.itemId !== 'scout-pack') return false;
+    if (
+      recipe?.craft &&
+      parts[item.itemId].price !== 0 &&
+      item.itemId !== 'scout-pack' &&
+      !p.blueprints.includes(item.itemId)
+    )
+      return false;
+    ids.add(item.itemId);
+  }
+  if (
+    Object.entries(parts).some(
+      ([id, item]) => item.price === 0 && !ids.has(id) && (old || !p.blueprints.includes(id)),
+    )
+  )
+    return false;
+  if (!modules.some((m) => m.id === p.moduleId)) return false;
+  for (const [kind, entities] of Object.entries(roster)) {
+    const owned = kind === 'operator' ? p.unlocked : p.droneIds;
+    if (
+      !Array.isArray(owned) ||
+      new Set(owned).size !== owned.length ||
+      !owned.includes(p[kind + 'Id']) ||
+      !owned.every((id) => entities.some((e) => e.id === id))
+    )
+      return false;
+    const units = p.units?.[kind];
+    if (!isRecord(units)) return false;
+    for (const { id } of entities) {
+      const u = units[id];
+      if (!counter(u?.xp) || !isRecord(u.loadout) || checkLoadout(kind, id, u.loadout, p).error) return false;
+      if (!Object.values(u.loadout).every((key) => ids.has(key))) return false;
+    }
+  }
+  if (!legacyOperators.every((id) => p.unlocked.includes(id)) || !p.droneIds.includes('scout')) return false;
+  const earned = p.progress.fieldRewards > 0;
+  if (earned !== p.droneIds.includes('bastion')) return false;
+  if (earned && !ownsPart(p, 'scout-pack')) return false;
+  if (!earned && ownsPart(p, 'aurora')) return false;
+  if (!earned && ownsPart(p, 'scout-pack') && !p.blueprints.includes('scout-pack')) return false;
+  return true;
+}
+
+export function readProfile(storage, preview = false) {
+  const key = preview === '08a' ? KEY + '-preview-08a-complete' : preview === '07a' ? KEY + '-preview-07a' : preview ? PREVIEW : KEY;
+  let raw = null,
+    profile,
+    legacy = false,
+    previous = false,
+    blocked = false;
+  try {
+    const store = storage ?? localStorage;
+    raw = store.getItem(key) ?? null;
+    const seed = preview && raw === null ? (store.getItem(KEY) ?? null) : raw;
+    const saved = seed === null ? {} : JSON.parse(seed);
+    if (!isRecord(saved)) throw Error('profile');
+    legacy = saved.schemaVersion === undefined;
+    if (
+      legacy &&
+      ['units', 'inventory', 'progress', 'materials', 'droneId', 'operatorId'].some((k) => k in saved)
+    )
+      throw Error('schema');
+    previous = saved.schemaVersion === 1;
+    if ((legacy || previous) && ['workshop', 'technologies', 'blueprints'].some((k) => k in saved))
+      throw Error('schema');
+    profile = legacy ? migrate(saved) : previous ? withWorkshop(saved) : saved;
+    if (!valid(profile, previous)) throw Error('schema');
+    // Keep an isolated copy even if the first preview visit ends without a game.
+    if (preview && raw === null) {
+      try {
+        raw = JSON.stringify(profile);
+        store.setItem(key, raw);
+      } catch {
+        // A full store must not prevent playing the imported profile in memory.
+        blocked = true;
+      }
+    }
+  } catch {
+    blocked = true;
+    profile = migrate({});
+  }
+  profile.operator = operators.findIndex((x) => x.id === profile.operatorId);
+  profile.module = modules.findIndex((x) => x.id === profile.moduleId);
+  sources.set(profile, {
+    key,
+    raw,
+    blocked,
+    backup:
+      raw !== null && !preview && (legacy || previous) ? (legacy ? '.backup-v05' : '.backup-v06a') : null,
+  });
+  return profile;
+}
+export function readOnly(profile) {
+  return sources.get(profile)?.blocked === true;
+}
+export function saveProfile(profile, storage) {
+  const source = sources.get(profile);
+  if (!source || source.blocked) return false;
+  try {
+    const store = storage ?? localStorage;
+    if ((store.getItem(source.key) ?? null) !== source.raw || !valid(profile)) {
+      source.blocked = true;
+      return false;
+    }
+    const next = JSON.stringify(profile);
+    if (source.backup) {
+      const backup = source.key + source.backup;
+      if (store.getItem(backup) == null) store.setItem(backup, source.raw);
+      if (store.getItem(backup) !== source.raw) return false;
+    }
+    store.setItem(source.key, next);
+    source.raw = next;
+    source.backup = null;
+    return true;
+  } catch {
+    return false;
+  }
+}
