@@ -379,7 +379,7 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_preview_profile_isolation(self):
-        for version in ('0.6a', '0.7a', '0.7b', '0.8a', '0.6b'):
+        for version in ('0.6a', '0.7a', '0.7b', '0.8a', '0.6b', '0.8b'):
             with self.subTest(version=version):
                 self.check_preview(version)
 
@@ -544,6 +544,44 @@ class Hotfix(unittest.TestCase):
         self.assertEqual(self.ev("({...engine.renderer.info.memory})"),before)
         self.assertNotIn("helmet",self.ev("profile.units.operator.vanguard.loadout"))
 
+    def test_resonant_models(self):
+        report=self.ev("""async()=>{
+            const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');
+            const {createPrimitives}=await import('./src/graphics/primitives.js');
+            const {resonantFactory}=await import('./src/graphics/resonants.js');
+            const {createCrowd}=await import('./src/graphics/crowd.js');
+            const create=resonantFactory(THREE,createPrimitives(THREE));
+            const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera();
+            camera.position.z=6;
+            const update=createCrowd(THREE,scene,1);
+            const counts=[];
+            for(const id of ['walker','runner','heavy','boss']){
+                const signatures=new Set();
+                for(let cosmeticSeed=0;cosmeticSeed<36;cosmeticSeed++){
+                    const {root,animate}=create({definition:{id,cosmeticSeed}});
+                    const colors=[];
+                    root.traverse(p=>{if(p.isMesh)colors.push(p.material.color.getHex())});
+                    signatures.add(colors.join());
+                    for(const time of [0,.45,1.3,2.5]){
+                        animate({time,speed:time?1:0,face:.6});
+                        update([root],camera,false);
+                        const soles=[];
+                        root.traverse(p=>{
+                            if(!p.matrixWorld.elements.every(Number.isFinite))throw Error('invalid pose');
+                            if(p.name==='sole')soles.push(p.matrixWorld.elements[13]-p.scale.y/2);
+                        });
+                        if(soles.length!==2||Math.abs(Math.min(...soles))>1e-6)throw Error('foot contact');
+                        const batches=scene.children;
+                        if(batches.some(b=>b.count>b.instanceMatrix.count)||
+                           batches.reduce((n,b)=>n+b.count,0)!==colors.length)throw Error('missing mesh');
+                    }
+                }
+                counts.push(signatures.size);
+            }
+            return counts;
+        }""")
+        self.assertEqual(report,[36]*4)
+
     def test_adaptive_world_and_crowd_budget(self):
         report=self.ev("""()=>{
             const old=profile.quality, renderer=engine.renderer;
@@ -560,6 +598,12 @@ class Hotfix(unittest.TestCase):
                 engine.render(run,0,.016);
                 const calls=renderer.info.render.calls;
                 const visible=renderer.info.render.triangles;
+                const memory=JSON.stringify(renderer.info.memory);
+                for(let wave=1;wave<6;wave++){
+                    for(const e of run.enemies)e.id+=12;
+                    engine.render(run,0,.016);
+                    if(JSON.stringify(renderer.info.memory)!==memory)throw Error('crowd resource growth');
+                }
                 for(const e of run.enemies)e.z=32;
                 engine.render(run,0,.016);
                 const culled=renderer.info.render.triangles;
@@ -717,8 +761,8 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_release_label(self):
-        self.assertIn("0.8A", self.page.title())
-        self.assertIn("0.8A", self.ev("$('boot').textContent"))
+        self.assertIn("0.8B", self.page.title())
+        self.assertIn("0.8B", self.ev("$('boot').textContent"))
 
 
     def test_large_enemies_can_attack_near_wall(self):

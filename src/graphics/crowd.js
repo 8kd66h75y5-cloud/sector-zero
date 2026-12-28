@@ -4,17 +4,22 @@ export function createCrowd(THREE, parent, limit) {
   const frustum = new THREE.Frustum(),
     clip = new THREE.Matrix4(),
     bounds = new THREE.Sphere();
+  // Share one neutral textile material across palette variants. Emissive and
+  // metallic parts keep their own surface response.
+  const fabric = new THREE.MeshStandardMaterial({ roughness: 0.8 });
   const batches = new Map(),
     rigs = new WeakMap();
   function register(root) {
     const parts = [];
     root.traverse((piece) => {
       if (!piece.isMesh) return;
-      const key = piece.geometry.id + ':' + piece.material.id;
+      const tinted = !piece.material.metalness && !piece.material.emissiveIntensity;
+      const material = tinted ? fabric : piece.material;
+      const key = piece.geometry.id + ':' + material.id;
       let group = batches.get(key);
       if (!group) {
-        // The current rigs have fewer than twelve copies of any single piece.
-        group = new THREE.InstancedMesh(piece.geometry, piece.material, limit * 12);
+        // Upper bound checked across every costume in the model tests.
+        group = new THREE.InstancedMesh(piece.geometry, material, limit * 24);
         group.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         group.castShadow = group.receiveShadow = true;
         group.frustumCulled = false;
@@ -23,7 +28,7 @@ export function createCrowd(THREE, parent, limit) {
         parent.add(group);
         batches.set(key, group);
       }
-      parts.push({ piece, group });
+      parts.push({ piece, group, tinted });
     });
     rigs.set(root, parts);
     root.removeFromParent();
@@ -43,11 +48,17 @@ export function createCrowd(THREE, parent, limit) {
       bounds.radius = root.scale.y * (shadows ? 2.7 : 1.55);
       if (!frustum.intersectsSphere(bounds)) continue;
       root.updateMatrixWorld(true);
-      for (const { piece, group } of parts) group.setMatrixAt(group.count++, piece.matrixWorld);
+      for (const { piece, group, tinted } of parts) {
+        if (tinted) group.setColorAt(group.count, piece.material.color);
+        group.setMatrixAt(group.count++, piece.matrixWorld);
+      }
     }
     for (const group of batches.values()) {
       group.visible = group.count > 0;
-      if (group.visible) group.instanceMatrix.needsUpdate = true;
+      if (group.visible) {
+        group.instanceMatrix.needsUpdate = true;
+        if (group.instanceColor) group.instanceColor.needsUpdate = true;
+      }
     }
   };
 }

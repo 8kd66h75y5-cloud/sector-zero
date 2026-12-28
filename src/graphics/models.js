@@ -1,3 +1,4 @@
+import { resonantFactory } from './resonants.js';
 import { mutationModel } from './mutations.js';
 import { operatorGear } from './operator.js';
 import { droneModel } from './drone.js';
@@ -5,26 +6,16 @@ import { droneModel } from './drone.js';
 export function proceduralModels(THREE, primitives) {
   const { mat, mesh, box } = primitives;
 
-  function actor(color, kind = 'player') {
-    let g = new THREE.Group(),
-      skin = mat(kind === 'player' ? '#c3a78a' : '#a9b5a0', 0, 0.86),
+  function actor(color) {
+    const g = new THREE.Group(),
       cloth = mat(color, 0, 0.85),
-      armor = mat(kind === 'player' ? '#3b505b' : '#536260', 0.25, 0.68),
-      dark = mat('#26353d', 0.15, 0.8),
-      light = mat(kind === 'player' ? '#a1e5e3' : '#d5e8a9', 0.08, 0.3, true);
-    const isPlayer = kind === 'player';
+      armor = mat('#3b505b', 0.25, 0.68),
+      dark = mat('#26353d', 0.15, 0.8);
     mesh(g, 'capsule', 0, 1.17, 0, 0.68, 0.39, 0.45, cloth);
     mesh(g, 'sphere', 0, 1.37, 0, 0.48, 0.23, 0.3, cloth);
     box(g, 0, 1.14, 0.2, 0.56, 0.47, 0.12, armor);
     box(g, 0, 0.92, 0, 0.59, 0.14, 0.42, dark);
-    if (isPlayer) {
-      for (const i of [-1, 1]) box(g, i * 0.17, 1.02, 0.285, 0.15, 0.21, 0.06, mat('#788b83'));
-    } else {
-      mesh(g, 'sphere', 0, 1.69, 0, 0.27, 0.3, 0.25, skin);
-      mesh(g, 'sphere', 0, 1.83, -0.02, 0.29, 0.16, 0.28, cloth);
-      for (let i of [-1, 1]) mesh(g, 'sphere', i * 0.102, 1.72, 0.226, 0.041, 0.034, 0.023, light);
-      box(g, 0, 1.57, 0.23, 0.15, 0.03, 0.025, dark);
-    }
+    for (const i of [-1, 1]) box(g, i * 0.17, 1.02, 0.285, 0.15, 0.21, 0.06, mat('#788b83'));
     let legs = [],
       arms = [];
     for (let i of [-1, 1]) {
@@ -41,30 +32,18 @@ export function proceduralModels(THREE, primitives) {
       g.add(sh);
       mesh(sh, 'sphere', 0, 0, 0, 0.19, 0.14, 0.21, armor);
       mesh(sh, 'capsule', 0, -0.17, 0, 0.22, 0.23, 0.23, cloth);
-      mesh(sh, 'capsule', 0, -0.39, 0.06, 0.2, 0.19, 0.2, isPlayer ? armor : skin);
-      mesh(sh, 'sphere', 0, -0.5, 0.11, 0.115, 0.12, 0.13, isPlayer ? dark : skin);
+      mesh(sh, 'capsule', 0, -0.39, 0.06, 0.2, 0.19, 0.2, armor);
+      mesh(sh, 'sphere', 0, -0.5, 0.11, 0.115, 0.12, 0.13, dark);
       arms.push(sh);
     }
-    if (kind === 'heavy' || kind === 'boss') {
-      for (const i of [-1, 1]) mesh(g, 'sphere', i * 0.44, 1.31, 0, 0.28, 0.23, 0.29, armor);
-      mesh(g, 'sphere', 0, 1.11, 0.25, 0.28, 0.24, 0.1, light);
-    }
-    g.userData = { legs, arms, kind };
+    g.userData = { legs, arms, kind: 'player' };
     return g;
   }
   function animateActor(g, t, speed, face) {
     g.rotation.y = face;
     let stride = Math.min(1, speed) * Math.sin(t * 8) * 0.55;
     g.userData.legs.forEach((l, i) => (l.rotation.x = i === 0 ? stride : -stride));
-    g.userData.arms.forEach(
-      (a, i) =>
-        (a.rotation.x =
-          g.userData.kind === 'player'
-            ? i === 0
-              ? -stride * 0.7
-              : stride * 0.7
-            : -0.85 + (i === 0 ? stride : -stride) * 0.35),
-    );
+    g.userData.arms.forEach((a, i) => (a.rotation.x = i === 0 ? -stride * 0.7 : stride * 0.7));
   }
 
   return {
@@ -83,10 +62,7 @@ export function proceduralModels(THREE, primitives) {
         },
       };
     },
-    enemy: ({ definition }) => {
-      const root = actor(definition.color, definition.id);
-      return { root, animate: ({ time, speed, face }) => animateActor(root, time, speed, face) };
-    },
+    enemy: resonantFactory(THREE, primitives),
     drone: ({ definition, look }) => droneModel(THREE, primitives, definition, look),
   };
 }
