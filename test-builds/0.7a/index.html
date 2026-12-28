@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru" data-preview>
+  <head>
+    <base href="./" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#111a20" />
+    <title>SECTOR ZERO • PREVIEW 0.7A</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./progression.css" />
+  </head>
+  <body>
+    <div id="world"></div>
+    <div id="vignette"></div>
+    <div id="menu">
+      <header class="top">
+        <div class="brand">SECTOR<i> // </i>ZERO</div>
+        <div class="wallet">РАНГ <b id="rank">1</b> &nbsp;·&nbsp; <b id="credits">0</b> CR</div>
+      </header>
+      <main id="home">
+        <div class="homecopy">
+          <div class="eyebrow">ТЕСТ 0.7A / ОТДЕЛЬНЫЙ ПРОФИЛЬ</div>
+          <h1>SECTOR<br /><span class="accent">ZERO.</span></h1>
+          <p>
+            Мёртвый город. Последний реактор. Собери энергию, удержи станцию и выбери, кем станет твой
+            оператор.
+          </p>
+          <div class="nav">
+            <button class="primary" data-page="play">ВЫЙТИ В СЕКТОР <span>↗</span></button>
+            <button data-page="hq">ШТАБ · МАСТЕРСКАЯ <span>›</span></button>
+            <button data-page="gear">АРСЕНАЛ И ОПЕРАТОРЫ <span>›</span></button>
+            <button data-page="profile">ЛИЧНОЕ ДЕЛО <span>›</span></button>
+            <button data-page="settings">НАСТРОЙКИ <span>›</span></button>
+          </div>
+        </div>
+        <div class="heroLabel">
+          <div class="eyebrow">ОПЕРАТОР / В ГОТОВНОСТИ</div>
+          <b id="heroName">VANGUARD</b>
+          <div class="muted">СЕКТОР 12 · СТАНЦИЯ</div>
+        </div>
+        <div class="version">PREVIEW 0.7A · THREE.JS · SOLO</div>
+      </main>
+      <section id="sub" class="screen hidden"></section>
+    </div>
+    <div id="hud" class="hidden">
+      <div id="look"></div>
+      <div class="hudtop">
+        <div class="hleft"><button id="pause">Ⅱ ПАУЗА</button><span id="clock" class="num">00:00</span></div>
+        <div class="mission">
+          <small id="phase">ЗАЩИТА СТАНЦИИ</small><b id="wave">ВОЛНА 1</b><small id="goal">0 / 6</small>
+        </div>
+        <div class="mapbox">
+          <b id="salvage" class="num">0 CR</b><canvas id="minimap" width="100" height="100"></canvas>
+        </div>
+      </div>
+      <div class="aimdot"></div>
+      <div id="hint" class="hint">Собирай светящиеся энергоячейки.</div>
+      <div id="joystick" class="stickArea"><div id="knob"></div></div>
+      <div class="actions">
+        <button id="jump">ПРЫЖОК</button>
+        <button id="pulse">ИМПУЛЬС</button>
+        <button id="boost">РЫВОК</button>
+      </div>
+      <div class="meterbox">
+        <div class="meterhead"><span>КОСТЮМ</span><span id="hp">100</span></div>
+        <div class="bar"><i id="hpbar"></i></div>
+        <div class="meterhead"><span>РЕАКТОР</span><span id="corehp">100</span></div>
+        <div class="bar core"><i id="corebar"></i></div>
+        <div class="meterhead"><span>ЭНЕРГИЯ</span><span id="energy">100</span></div>
+        <div class="bar energy"><i id="energybar"></i></div>
+        <div id="support"></div>
+      </div>
+    </div>
+    <div id="flash"></div>
+    <div id="toast" class="hidden"></div>
+    <div id="overlay" class="hidden"></div>
+    <div id="saveWarning" role="status" class="hidden">Сохранение недоступно. Изменения действуют только до перезагрузки.</div>
+    <div id="boot" class="boot">Загрузка 3D…</div>
+    <noscript>
+      <p style="position: absolute; z-index: 20; background: #111; padding: 15px">
+        Для игры нужен JavaScript. Открой сайт в Safari.
+      </p>
+    </noscript>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
