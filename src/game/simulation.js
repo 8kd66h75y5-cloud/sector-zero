@@ -1,3 +1,4 @@
+import { attract, updateSupport } from './support.js';
 import { clamp, dist } from '../math.js';
 import { movePlayer } from './physics.js';
 import { effect, usePulse, stepBolts } from './combat.js';
@@ -17,6 +18,7 @@ export function step(r, dt, input, random = Math.random) {
     r.energy -= 22;
     effect(r, r.x, r.z, 0.12, '#8de6ed', 'ring');
   }
+  if (r.stats) updateSupport(r, dt);
   movePlayer(r, dt, input);
   r.delay -= dt;
   if (r.spawned < r.quota && r.delay <= 0 && r.enemies.length < 12) {
@@ -28,6 +30,7 @@ export function step(r, dt, input, random = Math.random) {
   for (const e of r.enemies) stepEnemy(r, e, dt);
   for (const c of r.cells) {
     c.life -= dt;
+    if (r.scan) attract(r, c, dt);
     if (dist(r, c) < 1.6) {
       c.life = 0;
       r.credits += c.value * 2;
@@ -47,6 +50,7 @@ export function step(r, dt, input, random = Math.random) {
     return;
   }
   if (r.spawned >= r.quota && !r.enemies.length) {
+    if (r.stats) r.clearedWave = r.wave;
     if (r.mode === 'mission' && r.wave >= 5) {
       r.phase = 'done';
       r.result = true;
