@@ -182,15 +182,17 @@ function valid(p, old = false) {
 
 export function readProfile(storage, preview = false) {
   const key =
-    preview === '06b'
-      ? KEY + '-preview-06b'
-      : preview === '08a'
-        ? KEY + '-preview-08a'
-        : preview === '07a'
-          ? KEY + '-preview-07a'
-          : preview
-            ? PREVIEW
-            : KEY;
+    preview === '08b'
+      ? KEY + '-preview-08b'
+      : preview === '06b'
+        ? KEY + '-preview-06b'
+        : preview === '08a'
+          ? KEY + '-preview-08a'
+          : preview === '07a'
+            ? KEY + '-preview-07a'
+            : preview
+              ? PREVIEW
+              : KEY;
   let raw = null,
     profile,
     legacy = false,
