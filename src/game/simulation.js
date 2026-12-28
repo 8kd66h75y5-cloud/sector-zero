@@ -13,14 +13,15 @@ export function step(r, dt, input, random = Math.random) {
   r.boost = Math.max(0, r.boost - dt);
   r.boostWait = Math.max(0, r.boostWait - dt);
   r.hurt = Math.max(0, r.hurt - dt);
-  r.energy = Math.min(r.maxenergy, r.energy + dt * 19 * r.regen);
-  if (input.boost && r.boostWait <= 0 && r.energy >= 22) {
+  r.energy = Math.min(r.maxenergy, r.energy + dt * (r.stats?.regen ?? 19) * r.regen);
+  if (input.boost && r.boostWait <= 0 && r.energy >= 22 && (!r.stats || r.stamina >= r.stats.staminaCost)) {
+    if (r.stats) r.stamina -= r.stats.staminaCost;
     r.boost = 0.28;
     r.boostWait = 1.5;
     r.energy -= 22;
     effect(r, r.x, r.z, 0.12, '#8de6ed', 'ring');
   }
-  if (r.stats) updateSupport(r, dt);
+  if (r.stats) updateSupport(r, dt, input.ability);
   movePlayer(r, dt, input);
   advanceArrivals(r, dt, random);
   if (input.fire) usePulse(r);
@@ -35,13 +36,14 @@ export function step(r, dt, input, random = Math.random) {
   }
   for (const c of r.cells) {
     c.life -= dt;
-    if (r.scan) attract(r, c, dt);
+    if (r.scan || (r.droneStats?.search > 1 && r.battery > 0)) attract(r, c, dt);
     if (dist(r, c) < 1.6) {
       c.life = 0;
       if (r.stats) r.cellsCollected += c.value;
       r.credits += c.value * 2;
       r.energy = Math.min(r.maxenergy, r.energy + 18 * c.value);
-      r.core = Math.min(100, r.core + (r.op.id === 'warden' ? 5 : 2) * c.value);
+      if (r.core < 100) r.repaired = true;
+      r.core = Math.min(100, r.core + (r.droneStats?.repair ?? 1) * (r.op.id === 'warden' ? 5 : 2) * c.value);
       effect(r, c.x, c.z, 0.45, '#ffe0a2', 'ring');
     }
   }

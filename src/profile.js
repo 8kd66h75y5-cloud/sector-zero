@@ -1,3 +1,5 @@
+import { validLedger, initialLedger } from './progression/rewards.js';
+import { sanitizeTalents } from './progression/talents.js';
 import { validResearch, recipes } from './progression/technology.js';
 import { operators, modules, variants } from './game/data.js';
 import { parts, roster, checkLoadout, addPart, ownsPart } from './progression/catalog.js';
@@ -52,6 +54,30 @@ function migrate(saved) {
   return withWorkshop(p);
 }
 
+function addProgress(p) {
+  for (const [kind, entities] of Object.entries(roster)) {
+    for (const { id } of entities) {
+      const units = p.units[kind];
+      if (kind === 'operator' && !legacyOperators.includes(id)) units[id] ??= { xp: 0, loadout: {} };
+      const u = units[id];
+      u.unlockedSkillIds ??= [];
+      u.mutationRank ??= 0;
+      if (u.mutationPath === undefined) u.mutationPath = null;
+    }
+  }
+  p.progress.ledger = initialLedger(p);
+  return p;
+}
+function validUnit(u, kind, id) {
+  if (!Array.isArray(u.unlockedSkillIds)) return false;
+  const normalized = sanitizeTalents({ ...u }, kind, id);
+  return (
+    normalized.mutationRank === u.mutationRank &&
+    normalized.mutationPath === u.mutationPath &&
+    normalized.unlockedSkillIds.length === u.unlockedSkillIds.length
+  );
+}
+
 function valid(p, old = false) {
   if (
     !validResearch(p) ||
@@ -77,9 +103,22 @@ function valid(p, old = false) {
     return false;
   if (!['scrap', 'circuits', 'polymer', 'crystal'].every((k) => counter(p.materials?.[k]))) return false;
   if (!counter(p.progress?.fieldRewards) || !Array.isArray(p.inventory)) return false;
+  const remainder = p.progress.metalRemainder ?? 0;
+  if (!counter(remainder) || remainder >= 100) return false;
+  const ledger = p.progress.ledger;
+  if (
+    !validLedger(ledger) ||
+    (ledger.tactical.opened && !ownsPart(p, 'vanguard-mk3')) ||
+    ledger.anomaly.opened > 0 !== ownsPart(p, 'void')
+  )
+    return false;
   const archive = p.progress.archive;
-  if (archive !== undefined && (!isRecord(archive) ||
-      Object.entries(archive).some(([id, n]) => !Object.hasOwn(variants, id) || !counter(n)))) return false;
+  if (
+    archive !== undefined &&
+    (!isRecord(archive) ||
+      Object.entries(archive).some(([id, n]) => !Object.hasOwn(variants, id) || !counter(n)))
+  )
+    return false;
   const ids = new Set();
   for (const item of p.inventory) {
     if (typeof item?.itemId !== 'string' || !Object.hasOwn(parts, item.itemId) || ids.has(item.itemId))
@@ -96,6 +135,7 @@ function valid(p, old = false) {
       recipe?.craft &&
       parts[item.itemId].price !== 0 &&
       item.itemId !== 'scout-pack' &&
+      !(item.itemId === 'vanguard-mk3' && ledger.tactical.opened) &&
       !p.blueprints.includes(item.itemId)
     )
       return false;
@@ -121,7 +161,13 @@ function valid(p, old = false) {
     if (!isRecord(units)) return false;
     for (const { id } of entities) {
       const u = units[id];
-      if (!counter(u?.xp) || !isRecord(u.loadout) || checkLoadout(kind, id, u.loadout, p).error) return false;
+      if (
+        !counter(u?.xp) ||
+        !validUnit(u, kind, id) ||
+        !isRecord(u.loadout) ||
+        checkLoadout(kind, id, u.loadout, p).error
+      )
+        return false;
       if (!Object.values(u.loadout).every((key) => ids.has(key))) return false;
     }
   }
@@ -135,11 +181,21 @@ function valid(p, old = false) {
 }
 
 export function readProfile(storage, preview = false) {
-  const key = preview === '08a' ? KEY + '-preview-08a' : preview === '07a' ? KEY + '-preview-07a' : preview ? PREVIEW : KEY;
+  const key =
+    preview === '06b'
+      ? KEY + '-preview-06b'
+      : preview === '08a'
+        ? KEY + '-preview-08a'
+        : preview === '07a'
+          ? KEY + '-preview-07a'
+          : preview
+            ? PREVIEW
+            : KEY;
   let raw = null,
     profile,
     legacy = false,
     previous = false,
+    upgrading = false,
     blocked = false;
   try {
     const store = storage ?? localStorage;
@@ -157,6 +213,8 @@ export function readProfile(storage, preview = false) {
     if ((legacy || previous) && ['workshop', 'technologies', 'blueprints'].some((k) => k in saved))
       throw Error('schema');
     profile = legacy ? migrate(saved) : previous ? withWorkshop(saved) : saved;
+    upgrading = !Object.hasOwn(profile.progress, 'ledger');
+    if (upgrading) addProgress(profile);
     if (!valid(profile, previous)) throw Error('schema');
     // Keep an isolated copy even if the first preview visit ends without a game.
     if (preview && raw === null) {
@@ -170,7 +228,7 @@ export function readProfile(storage, preview = false) {
     }
   } catch {
     blocked = true;
-    profile = migrate({});
+    profile = addProgress(migrate({}));
   }
   profile.operator = operators.findIndex((x) => x.id === profile.operatorId);
   profile.module = modules.findIndex((x) => x.id === profile.moduleId);
@@ -179,7 +237,13 @@ export function readProfile(storage, preview = false) {
     raw,
     blocked,
     backup:
-      raw !== null && !preview && (legacy || previous) ? (legacy ? '.backup-v05' : '.backup-v06a') : null,
+      raw !== null && !preview && (legacy || previous || upgrading)
+        ? legacy
+          ? '.backup-v05'
+          : previous
+            ? '.backup-v06a'
+            : '.backup-v08a'
+        : null,
   });
   return profile;
 }

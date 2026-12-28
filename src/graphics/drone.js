@@ -91,7 +91,13 @@ export function droneModel(THREE, { mat, mesh, box }, definition, initialLook) {
     for (const i of [-1, 0, 1]) mesh(g, 'sphere', i * 0.145, 0.2, 0.342, 0.048, 0.043, 0.048, cyan);
   });
   const core = attachment(THREE, body, 'core', (g, id) => {
-    if (id === 'aurora') {
+    if (id === 'void') {
+      mesh(g, 'facet', 0, 0, 0.39, 0.22, 0.19, 0.2, mat('#7b34bf', 0.2, 0.3, true));
+      const ring = mesh(g, 'ring', 0, 0, 0.39, 0.26, 0.26, 0.26, mat('#c399fa', 0, 0.4, true));
+      return (time) => {
+        ring.rotation.y = Math.sin(time || 0);
+      };
+    } else if (id === 'aurora') {
       mesh(g, 'facet', 0, 0.01, 0.36, 0.19, 0.16, 0.15, amber);
       mesh(g, 'facet', 0, 0.01, 0.46, 0.08, 0.08, 0.07, light);
     } else mesh(g, 'sphere', 0, 0, 0.24, 0.21, 0.17, 0.13, light);
@@ -108,7 +114,7 @@ export function droneModel(THREE, { mat, mesh, box }, definition, initialLook) {
     chassis(look?.id);
     frame(gear?.frame);
     rotor(gear?.rotor, time);
-    core(gear?.core);
+    core(gear?.core, time);
     battery(gear?.battery);
     sensor(gear?.sensor);
     for (const mark of marks) mark(look);

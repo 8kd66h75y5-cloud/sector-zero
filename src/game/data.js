@@ -1,6 +1,7 @@
 export const operators = [
   {
     id: 'vanguard',
+    ability: 'Барьер',
     name: 'VANGUARD',
     role: 'Полевой оператор',
     color: '#708f87',
@@ -10,6 +11,8 @@ export const operators = [
   },
   {
     id: 'spectre',
+    ability: 'Фазовый шаг',
+    stamina: 130,
     name: 'SPECTRE',
     role: 'Разведчик',
     color: '#617eab',
@@ -19,6 +22,7 @@ export const operators = [
   },
   {
     id: 'warden',
+    ability: 'Ремонт',
     name: 'WARDEN',
     role: 'Инженер',
     color: '#c29b59',
@@ -28,6 +32,8 @@ export const operators = [
   },
   {
     id: 'nomad',
+    ability: 'Поиск',
+    stamina: 125,
     energy: 125,
     name: 'NOMAD',
     role: 'Следопыт',
@@ -35,6 +41,42 @@ export const operators = [
     hp: 100,
     speed: 5.8,
     desc: 'Универсальный костюм с повышенным стартовым запасом энергии.',
+  },
+  {
+    id: 'atlas',
+    name: 'ATLAS',
+    role: 'Бастион',
+    color: '#f9ba56',
+    hp: 155,
+    stamina: 140,
+    speed: 4.536,
+    energy: 80,
+    ability: 'Покров',
+    desc: 'Кристаллический покров временно снижает урон. Пройди 10-ю волну в выживании.',
+  },
+  {
+    id: 'echo',
+    name: 'ECHO',
+    role: 'Резонанс',
+    color: '#51e3d6',
+    hp: 85,
+    stamina: 150,
+    speed: 7.0875,
+    energy: 95,
+    ability: 'Резонанс',
+    desc: 'Сканирование выделяет ячейки и препятствия на карте. Открой 6 записей архива.',
+  },
+  {
+    id: 'chimera',
+    name: 'CHIMERA',
+    role: 'Симбиоз',
+    color: '#c79bfa',
+    hp: 110,
+    stamina: 115,
+    speed: 5.67,
+    energy: 135,
+    ability: 'Симбиоз',
+    desc: 'Обмен энергии на восстановление HP. Пройди 20-ю волну в выживании.',
   },
 ];
 export const modules = [

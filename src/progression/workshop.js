@@ -5,7 +5,11 @@ export function wallet(p) {
   return resources.map((k) => (k === 'credits' ? p.credits : p.materials[k]));
 }
 function recycleBlock(p, item, recipe) {
-  if (!recipe.recycle || (item.itemId === 'scout-pack' && p.progress.fieldRewards))
+  if (
+    !recipe.recycle ||
+    (item.itemId === 'vanguard-mk3' && p.progress.ledger.tactical.opened) ||
+    (item.itemId === 'scout-pack' && p.progress.fieldRewards)
+  )
     return 'Уникальная награда';
   if (item.locked) return 'Снимите замок с предмета';
   for (const units of Object.values(p.units)) {

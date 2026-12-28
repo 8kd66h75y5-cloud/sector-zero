@@ -61,7 +61,8 @@ export function applyPerk(r, id) {
   if (id === 'power') r.power++;
   if (id === 'repair') {
     r.hp = Math.min(r.maxhp, r.hp + 30);
-    r.core = Math.min(100, r.core + 30);
+    if (r.core < 100) r.repaired = true;
+    r.core = Math.min(100, r.core + 30 * (r.droneStats?.repair ?? 1));
   }
   if (id === 'speed') r.speed *= 1.12;
   if (id === 'regen') r.regen *= 1.3;
@@ -86,6 +87,9 @@ export function recordResult(profile, run, win) {
   profile.history.unshift({ win, wave: run.wave, kills: run.kills, time: Math.floor(run.time) });
   if (bonus)
     Object.assign(profile.history[0], {
+      mode: run.mode,
+      sector: '07',
+      recordedAt: Date.now(),
       operator: run.operatorLook,
       drone: run.droneLook,
       moduleId: run.mod.id,

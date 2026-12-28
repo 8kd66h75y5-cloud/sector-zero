@@ -1,3 +1,4 @@
+import { mutationModel } from './mutations.js';
 import { operatorGear } from './operator.js';
 import { droneModel } from './drone.js';
 
@@ -70,11 +71,14 @@ export function proceduralModels(THREE, primitives) {
     operator: ({ definition, look }) => {
       const root = actor(definition.color);
       const sync = operatorGear(THREE, primitives, root);
+      const mutate = mutationModel(THREE, primitives, root, definition.id);
       sync(look);
+      mutate?.(look, 0);
       return {
         root,
         animate(pose) {
           sync(pose.look ?? look);
+          mutate?.(pose.look ?? look, pose.effects ? pose.time : 0);
           animateActor(root, pose.time, pose.speed, pose.face);
         },
       };

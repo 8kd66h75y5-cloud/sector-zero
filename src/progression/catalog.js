@@ -1,7 +1,8 @@
+import { level, calculate, talentEffects } from './talents.js';
 import { technologies, recipes } from './technology.js';
 import { operators } from '../game/data.js';
 
-export const level = (xp) => Math.min(30, 1 + Math.floor(xp / 100));
+export { level };
 export const drones = [
   {
     id: 'scout',
@@ -49,6 +50,14 @@ export const parts = {
     load: 56,
     flat: { defense: 25 },
     percent: { speed: -4 },
+  },
+  void: {
+    slot: 'core',
+    name: 'Void Core',
+    rarity: 5,
+    price: null,
+    load: 15,
+    percent: { energy: 30, autonomy: -8 },
   },
   aurora: { slot: 'core', name: 'Aurora', rarity: 4, price: null, load: 8, percent: { energy: 25 } },
   'field-mk2': {
@@ -153,7 +162,23 @@ export function equipPart(p, kind, id, slot, key) {
 function baseStats(kind, u) {
   if (kind === 'drone') {
     const { defense, speed, autonomy, vision, cargo } = u;
-    return { defense, speed, autonomy, vision, cargo, energy: 100 };
+    return {
+      defense,
+      speed,
+      autonomy,
+      vision,
+      cargo,
+      energy: 100,
+      maneuver: 100,
+      flightCost: 4,
+      droneCost: 22,
+      radius: 7,
+      search: 1,
+      repair: 1,
+      support: 1,
+      gather: 1,
+      classEffect: 1,
+    };
   }
   return {
     hp: u.hp,
@@ -162,6 +187,17 @@ function baseStats(kind, u) {
     vision: 100,
     energy: u.energy ?? 100,
     capacity: 100,
+    stamina: u.stamina ?? 100,
+    staminaRegen: 13,
+    staminaCost: 32,
+    regen: 19,
+    abilityCost: 28,
+    cooldown: 12,
+    abilityEffect: 1,
+    abilityDuration: 5,
+    abilityRadius: 12,
+    abilityDefense: u.id === 'atlas' ? 0.55 : 0.35,
+    abilitySpeed: 1,
   };
 }
 export function rankOf(p, id) {
@@ -171,7 +207,14 @@ export function appearance(p, id, unit) {
   const loadout = { ...unit.loadout };
   const ranks = {};
   for (const [slot, key] of Object.entries(loadout)) ranks[slot] = rankOf(p, key);
-  return { id, loadout, ranks };
+  return {
+    id,
+    loadout,
+    ranks,
+    unlockedSkillIds: [...(unit.unlockedSkillIds ?? [])],
+    mutationRank: unit.mutationRank ?? 0,
+    mutationPath: unit.mutationPath ?? null,
+  };
 }
 export function partEffect(id, rank = 0) {
   const item = parts[id],
@@ -186,20 +229,17 @@ export function build(p, kind, id, unit = p.units[kind][id]) {
     kind,
     roster[kind].find((x) => x.id === id),
   );
-  const stats = {},
-    limited = [];
+
   const effects = Object.values(unit.loadout).map((key) => partEffect(key, rankOf(p, key)));
   for (const t of technologies) if (t[kind] && p.technologies.includes(t.id)) effects.push(t[kind]);
-  for (const [key, value] of Object.entries(base)) {
-    let flat = 0,
-      percent = 0;
-    for (const effect of effects) {
-      flat += effect.flat?.[key] ?? 0;
-      percent += effect.percent?.[key] ?? 0;
+  effects.push(...talentEffects(unit, kind, id));
+  if (kind === 'drone') {
+    for (const { percent } of talentEffects(p.units.operator[p.operatorId], 'operator', p.operatorId)) {
+      const link = {};
+      for (const key of ['radius', 'search', 'repair', 'droneCost', 'support'])
+        if (percent[key]) link[key] = percent[key];
+      effects.push({ percent: link });
     }
-    const raw = ((value + flat) * (100 + percent)) / 100;
-    stats[key] = Math.max(0, Math.min(key === 'speed' ? value * 1.4 : Infinity, raw));
-    if (stats[key] !== raw) limited.push(key);
   }
-  return { base, stats, limited };
+  return { base, ...calculate(base, effects) };
 }
