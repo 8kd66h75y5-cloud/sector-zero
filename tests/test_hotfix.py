@@ -379,7 +379,7 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_preview_profile_isolation(self):
-        for version in ('0.6a', '0.7a', '0.7b'):
+        for version in ('0.6a', '0.7a', '0.7b', '0.8a'):
             with self.subTest(version=version):
                 self.check_preview(version)
 
@@ -573,9 +573,32 @@ class Hotfix(unittest.TestCase):
         self.assertLess(report['calls'],190)
         self.assertLess(report['culled'],report['visible']-10000)
 
+    def test_comfort_navigation(self):
+        self.ev("app.home()")
+        try:
+            for w,h in [(844,390),(568,320),(390,844),(320,568)]:
+                self.page.set_viewport_size(dict(width=w,height=h))
+                with self.subTest(w=w,h=h):
+                    self.assertTrue(self.ev("""() => [...document.querySelectorAll('#home button')].every(b=>{
+                        const r=b.getBoundingClientRect();
+                        return r.height>=44 && b.scrollWidth<=b.clientWidth && r.bottom<=innerHeight &&
+                            document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b;
+                    })"""))
+                    self.ev("document.querySelector('#home [data-page=profile]').click()")
+                    self.assertTrue(self.ev("""() => document.querySelector('.dossier').innerText.includes(profile.xp+' XP')
+                        && $('sub').scrollWidth <= $('sub').clientWidth
+                        && document.querySelector('.dossier progress').value === (profile.xp>=9900?100:profile.xp%100)"""))
+                    self.ev("document.querySelector('#sub [data-page=home]').click()")
+            for page in ['play','gear','hq','techTree','workshop','settings']:
+                self.ev("p=>document.querySelector('#home [data-page='+p+']').click()",page)
+                self.assertTrue(self.ev("!$('sub').classList.contains('hidden') && $('sub').innerText.length>0"))
+                self.ev("app.menu.go('home')")
+        finally:
+            self.page.set_viewport_size(dict(width=844,height=390))
+
     def test_release_label(self):
-        self.assertIn("0.7B", self.page.title())
-        self.assertIn("0.7B", self.ev("$('boot').textContent"))
+        self.assertIn("0.8A", self.page.title())
+        self.assertIn("0.8A", self.ev("$('boot').textContent"))
 
 
     def test_large_enemies_can_attack_near_wall(self):

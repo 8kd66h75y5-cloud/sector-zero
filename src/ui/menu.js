@@ -1,6 +1,6 @@
 import { createHQ, inHQ } from './progression.js';
 import { profileLevel } from '../profile.js';
-import { selectUnit, build, appearance } from '../progression/catalog.js';
+import { roster, level, selectUnit, build, appearance } from '../progression/catalog.js';
 import { $ } from './dom.js';
 import { operators, modules } from '../game/data.js';
 
@@ -20,7 +20,15 @@ export function createMenu(profile) {
     looks.drone = appearance(profile, profile.droneId, profile.units.drone[profile.droneId]);
     $('rank').textContent = profileLevel(profile);
     $('credits').textContent = profile.credits;
-    $('heroName').textContent = operators[profile.operator].name;
+    for (const [kind, name, badge] of [
+      ['operator', 'heroName', 'heroLevel'],
+      ['drone', 'partner', 'partnerLevel'],
+    ]) {
+      const id = profile[kind + 'Id'];
+      if (!$(name)) continue; // Older preview shells only have heroName.
+      $(name).textContent = roster[kind].find((item) => item.id === id).name;
+      if ($(badge)) $(badge).textContent = 'Ур. ' + level(profile.units[kind][id].xp);
+    }
   }
   function historyRow(row) {
     const op = operators.find((x) => x.id === row.operator?.id);
@@ -37,6 +45,8 @@ export function createMenu(profile) {
   }
   function go(p) {
     page = p;
+    $('sub').classList.toggle('personal', p === 'profile');
+    $('sub').scrollTop = 0;
     const workshop = inHQ(p);
     $('menu').classList.toggle('headquarters', workshop);
     if (workshop) hq.open(p);
@@ -108,24 +118,30 @@ export function createMenu(profile) {
         '</button></div></div>';
     }
     if (page === 'profile') {
-      h =
-        head('ЛИЧНОЕ ДЕЛО') +
-        '<div class="rail profileLinks"><button data-page="hq">Сборка и инвентарь</button><button data-page="rewards">Награды</button></div>' +
-        '<div class="statsgrid"><div class="panel"><div class="eyebrow">ПРОГРЕСС АККАУНТА</div><h3>РАНГ ' +
-        profileLevel(profile) +
-        '</h3><div class="statline">Опыт <b>' +
-        profile.xp +
-        ' XP</b></div><div class="statline">Кредиты <b>' +
-        profile.credits +
-        '</b></div><div class="statline">Лучшая волна <b>' +
-        profile.best +
-        '</b></div><div class="statline">Операции <b>' +
-        profile.games +
-        '</b></div></div><div class="panel"><div class="eyebrow">ИСТОРИЯ ОПЕРАЦИЙ</div>' +
-        (profile.history.length
-          ? profile.history.slice(0, 15).map(historyRow).join('')
-          : '<p>История пока пуста.</p>') +
-        '</div></div>';
+      const rank = profileLevel(profile);
+      const points = rank === 100 ? 100 : profile.xp % 100;
+      const team = ['operator', 'drone'].map((kind) => {
+        const id = profile[kind + 'Id'];
+        const unit = profile.units[kind][id];
+        const name = roster[kind].find((item) => item.id === id).name;
+        return `<div class="record"><b>${name}</b><span>Ур. ${level(unit.xp)} · ${unit.xp} XP</span></div>`;
+      }).join('');
+      h = head('Профиль') + `<div class="dossier">
+        <section>
+          <div class="eyebrow">Личное дело</div>
+          <div class="record"><h3>Ранг ${rank}</h3>${profile.xp} XP</div>
+          <progress aria-label="Опыт ранга" max="100" value="${points}"></progress>
+          <small>${rank === 100 ? 'Максимальный ранг' : 'До следующего ранга · ' + (100 - points) + ' XP'}</small>
+          <div class="record">Операции <b>${profile.games}</b></div>
+          <div class="record">Лучшая волна <b>${profile.best}</b></div>
+          <div class="eyebrow">Активный отряд</div>${team}
+          <div class="profileActions"><button data-page="hq">Сборка</button>
+          <button data-page="rewards">Награды</button></div>
+        </section>
+        <section><div class="eyebrow">История операций</div>
+          ${profile.history.length ? profile.history.slice(0, 15).map(historyRow).join('') :
+            '<p>Здесь появятся результаты первой операции.</p><button class="primary" data-page="play">Выбрать операцию</button>'}
+        </section></div>`;
     }
     if (page === 'settings') {
       let names = { low: 'ЭКО', auto: 'АВТО', ultra: 'УЛЬТРА' };
