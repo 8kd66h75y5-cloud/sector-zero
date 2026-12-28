@@ -165,7 +165,7 @@ export function createSession() {
   });
 
   function showReady() {
-    $('boot').textContent = 'REBORN 0.6A · 3D ГОТОВ';
+    $('boot').textContent = 'REBORN 0.7A · 3D ГОТОВ';
     $('boot').classList.remove('error');
   }
   function setContextLost(lost) {

@@ -65,10 +65,14 @@ export function showResult(run, win, { reward, xp, bonus }) {
       ' CR · +' +
       xp +
       ' XP профилю, оператору и дрону' +
+      (bonus?.collected
+        ? `<br>Металл +${bonus.collected.scrap} · Схемы +${bonus.collected.circuits} · Полимер +${bonus.collected.polymer} · Кристаллы +${bonus.collected.crystal}`
+        : '') +
+      (bonus?.aurora ? '<br>Aurora · 300 CR учтены' : '') +
       (bonus?.first
         ? '<br>Полевой · Scout pack и 100 CR уже учтены. Доступен BASTION.'
         : bonus?.scrap
-          ? '<br>Полевой · +10 металлолома'
+          ? '<br>Полевой · 10 металлолома учтены'
           : '') +
       '</p>',
     [
