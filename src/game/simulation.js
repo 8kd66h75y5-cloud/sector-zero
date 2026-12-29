@@ -1,3 +1,5 @@
+import { selectMap } from './physics.js';
+import { fields } from './underground.js';
 import { advanceStory } from './campaign.js';
 import { sites } from './sector.js';
 import { attract, updateSupport } from './support.js';
@@ -9,7 +11,9 @@ import { stepEnemy } from './enemies.js';
 export function step(r, dt, input, random = Math.random) {
   if (r.phase !== 'combat') return;
   dt = clamp(dt, 0, 0.08);
+  selectMap(r.sector);
   r.time += dt;
+  if (r.sector === '12') fields(r, dt);
   r.fire = Math.max(0, r.fire - dt);
   r.boost = Math.max(0, r.boost - dt);
   r.boostWait = Math.max(0, r.boostWait - dt);
@@ -23,12 +27,13 @@ export function step(r, dt, input, random = Math.random) {
     effect(r, r.x, r.z, 0.12, '#8de6ed', 'ring');
   }
   if (r.stats) updateSupport(r, dt, input.ability);
+
   movePlayer(r, dt, input);
   advanceArrivals(r, dt, random);
   if (input.fire) usePulse(r);
   stepBolts(r, dt);
   for (const e of r.enemies) stepEnemy(r, e, dt);
-  for (let i = 0; i < sites.length; i++) {
+  for (let i = 0; r.sector !== '12' && i < sites.length; i++) {
     const site = sites[i];
     if (r.surveyed & (1 << i) || dist(r, site) >= 1.55) continue;
     r.surveyed |= 1 << i;

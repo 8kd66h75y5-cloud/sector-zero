@@ -1,16 +1,24 @@
 import { dist, TAU } from '../math.js';
 import { variants } from './data.js';
-import { entries, obstacles, gates } from './sector.js';
-import { blocked, travelFraction } from './physics.js';
+import { entries, gates } from './sector.js';
+import { blocked, travelFraction, obstacles } from './physics.js';
 export const crowdLimit = 12;
-const buildings = obstacles.filter((o) => o.h >= 5);
 
 function safe(r, point) {
   const d = dist(point, r);
   if (d < 15 || blocked(point.x, point.z, 1) || r.enemies.some((e) => dist(point, e) < 1.9)) return false;
   // The follow camera looks along -Z at yaw zero. Only tall walls can mask an entrance.
   const front = (r.x - point.x) * Math.sin(r.yaw) + (r.z - point.z) * Math.cos(r.yaw);
-  return front <= d * 0.25 || travelFraction(r, point, 0, false, buildings) < 1;
+  return (
+    front <= d * 0.25 ||
+    travelFraction(
+      r,
+      point,
+      0,
+      false,
+      obstacles.filter((o) => o.h >= 5),
+    ) < 1
+  );
 }
 
 function choose(r, random) {
@@ -26,17 +34,24 @@ export function spawnEnemy(r, random = Math.random, point = choose(r, random)) {
   if (!point || !safe(r, point)) return false;
   const boss = r.wave % 5 === 0 && r.spawned === r.quota - 1;
   const q = random(),
-    kind = boss
-      ? r.mode === 'frontier'
-        ? 'station_guardian'
-        : 'boss'
-      : r.mode === 'frontier' && r.spawned === 1
-        ? 'crawler'
-        : r.wave >= 3 && q < 0.25
-          ? 'heavy'
-          : r.wave >= 2 && q < 0.62
-            ? 'runner'
-            : 'walker';
+    kind =
+      r.sector === '12'
+        ? r.mode === 'depth' && r.spawned === 0
+          ? 'resonator'
+          : r.spawned % 2
+            ? 'rift'
+            : 'phantom'
+        : boss
+          ? r.mode === 'frontier'
+            ? 'station_guardian'
+            : 'boss'
+          : r.mode === 'frontier' && r.spawned === 1
+            ? 'crawler'
+            : r.wave >= 3 && q < 0.25
+              ? 'heavy'
+              : r.wave >= 2 && q < 0.62
+                ? 'runner'
+                : 'walker';
   const hp = variants[kind].hp + Math.floor((r.wave - 1) / 5);
   const { x, z } = point;
   r.enemies.push({

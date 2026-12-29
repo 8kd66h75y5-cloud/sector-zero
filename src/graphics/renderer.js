@@ -1,3 +1,4 @@
+import { complex } from './underground.js';
 import { createCrowd } from './crowd.js';
 import { crowdLimit } from '../game/arrivals.js';
 import { createBudget, graphics } from './quality.js';
@@ -135,10 +136,14 @@ export function makeEngine(
   }
   window.addEventListener('resize', resize);
   quality();
+  let underground;
   function render(r, t, dt) {
+    const below = r?.sector === '12';
+    if (below) underground ??= complex(THREE, scene, primitives);
+    underground?.(r);
     const game = !!r;
     const effects = detail && !reducedMotion.matches && getEffects();
-    yard.visible = game;
+    yard.visible = game && !below;
     hangar.visible = !game;
     dynamic.visible = game;
     scene.background.set(game ? '#a8b9b8' : '#182833');
@@ -148,6 +153,13 @@ export function makeEngine(
     hemi.intensity = game ? 2.05 : preview.workshop ? 3.25 : 1.6;
     sun.intensity = game || preview.workshop ? 3.1 : 2.1;
 
+    if (below) {
+      scene.background.set('#0b1928');
+      scene.fog.color.set('#172736');
+      scene.fog.density = 0.038;
+      hemi.intensity = r.mode === 'tunnels' && !r.stage ? 0.65 : 2.55;
+      sun.intensity = 1.35;
+    }
     if (!game) {
       const { op, mod, showMod, home, orbit, zoom, workshop, operatorLook, droneLook } = preview;
       frameTurntable(preview.turntable ?? null);
@@ -229,7 +241,7 @@ export function makeEngine(
         look: r.operatorLook,
         effects,
       });
-      signals(r);
+      if (!below) signals(r);
       const sideX = Math.cos(r.face) * 1.28,
         sideZ = -Math.sin(r.face) * 1.28;
       const clearance = travelFraction(r, { x: r.x + sideX, z: r.z + sideZ }, 0.5);
@@ -249,10 +261,12 @@ export function makeEngine(
             ...variants[e.kind],
             cosmeticSeed: (e.id * 17 + 5) % 36,
           });
+          a.userData.phantom = e.kind === 'phantom';
           a.scale.setScalar(variants[e.kind].scale);
           return a;
         },
         (o, e) => {
+          if (o.userData.phantom) o.userData.alpha = effects ? 0.75 + 0.25 * Math.sin(r.time * 2) : 0.82;
           o.position.set(e.x, 0, e.z);
           models.animate(o, { time: e.walk + e.offset, dt, speed: 1, face: e.face, hit: e.hit > 0 });
           o.scale.setScalar(variants[e.kind].scale * (e.hit > 0 ? 1.035 : 1));

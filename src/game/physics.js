@@ -1,14 +1,23 @@
-import { extent, obstacles, reactorRadius } from './sector.js';
-export { obstacles };
+import { walls } from './underground.js';
+import { extent, obstacles as surface, reactorRadius } from './sector.js';
+export let obstacles = surface;
 // Fixed broad phase for the common player, enemy and projectile radii.
 const size = 7,
   count = Math.ceil((2 * extent) / size);
 const index = (v) => Math.min(count - 1, Math.floor((v + extent) / size));
-const buckets = Array.from({ length: count * count }, () => []);
-for (const o of obstacles) {
-  for (let i = index(o.x - o.w / 2 - 1); i <= index(o.x + o.w / 2 + 1); i++)
-    for (let j = index(o.z - o.d / 2 - 1); j <= index(o.z + o.d / 2 + 1); j++) buckets[i * count + j].push(o);
+let buckets;
+export function selectMap(sector) {
+  const next = sector === '12' ? walls : surface;
+  if (buckets && obstacles === next) return;
+  obstacles = next;
+  buckets = Array.from({ length: count * count }, () => []);
+  for (const o of obstacles) {
+    for (let i = index(o.x - o.w / 2 - 1); i <= index(o.x + o.w / 2 + 1); i++)
+      for (let j = index(o.z - o.d / 2 - 1); j <= index(o.z + o.d / 2 + 1); j++)
+        buckets[i * count + j].push(o);
+  }
 }
+selectMap('07');
 export function blocked(x, z, r = 0.36) {
   if (Math.abs(x) > extent - r || Math.abs(z) > extent - r) return true;
   for (const o of r <= 1 ? buckets[index(x) * count + index(z)] : obstacles) {

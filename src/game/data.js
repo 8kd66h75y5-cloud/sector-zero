@@ -146,6 +146,9 @@ export const modules = [
   },
 ];
 export const variants = {
+  phantom: { hp: 4, speed: 1.75, scale: 1, color: '#9bbac2', value: 4 },
+  rift: { hp: 6, speed: 1.35, scale: 1.1, color: '#8874b1', value: 6 },
+  resonator: { hp: 24, speed: 1, scale: 1.5, color: '#70d5ff', value: 22 },
   crawler: { hp: 3, speed: 1.95, scale: 0.88, color: '#bc713c', value: 3 },
   station_guardian: { hp: 26, speed: 0.83, scale: 1.65, color: '#d4a955', value: 22 },
   walker: { hp: 4, speed: 1.65, scale: 1, color: '#82988a', value: 3 },

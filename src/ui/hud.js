@@ -1,7 +1,9 @@
+import { obstacles } from '../game/physics.js';
+import { terminals, sequence, lab } from '../game/underground.js';
 import { objective } from '../game/campaign.js';
 import { $ } from './dom.js';
 import { TAU } from '../math.js';
-import { obstacles, extent, sites, gates } from '../game/sector.js';
+import { extent, sites, gates } from '../game/sector.js';
 const scale = 46 / extent;
 const px = (x) => 50 + x * scale;
 const pz = (z) => 50 + z * scale;
@@ -45,6 +47,9 @@ export function updateHUD(run) {
   $('corebar').style.width = r.core + '%';
   $('energybar').style.width = (100 * r.energy) / r.maxenergy + '%';
   $('flash').style.opacity = r.hurt > 0 ? 0.8 : 0;
+  const hint =
+    r.sector === '12' ? 'Квадрат — цель · Круг — поле Разлома' : 'Бирюзовый — тайник · Оранжевый — угроза';
+  if ($('hint').textContent !== hint) $('hint').textContent = hint;
   $('hint').classList.toggle('hidden', r.time > 9);
   let c = $('minimap').getContext('2d');
   if (!c) return;
@@ -81,10 +86,33 @@ export function updateHUD(run) {
   } else if (r.mode === 'frontier')
     $('phase').textContent = 'ПОЛЕ ' + '◆'.repeat(r.clearedWave) + '◇'.repeat(5 - r.clearedWave);
   c.strokeStyle = '#63ffcd';
-  sites.forEach((site, i) => {
-    if (r.surveyed & (1 << i)) return;
-    c.strokeRect(px(site.x) - 2, pz(site.z) - 2, 4, 4);
-  });
+  if (r.sector === '12') {
+    if (r.mode === 'transmitter' && r.stage === 1 && !target) {
+      $('phase').textContent = 'Сканирование · ' + Math.floor(r.labRange) + ' м';
+      c.beginPath();
+      c.arc(px(lab.x), pz(lab.z), r.labRange * scale, 0, TAU);
+      c.stroke();
+    }
+    if (r.mode === 'depth' && r.stage) {
+      $('phase').textContent = r.stage === 4 ? 'Нейтрализуй Резонатор' : '● ▲ ◆ · ' + (r.stage - 1) + '/3';
+      c.font = '10px sans-serif';
+      terminals.forEach((p, i) => {
+        c.fillStyle = i === sequence[r.stage - 1] ? '#ffbf57' : '#fff';
+        c.fillText(p.name, px(p.x) - 4, pz(p.z) + 3);
+      });
+    }
+    if (r.inField) $('phase').textContent += ' · ⚡ +25%';
+    for (const f of r.fields) {
+      c.strokeStyle = '#bd91ff';
+      c.beginPath();
+      c.arc(px(f.x), pz(f.z), 3 * scale, 0, TAU);
+      c.stroke();
+    }
+  } else
+    sites.forEach((site, i) => {
+      if (r.surveyed & (1 << i)) return;
+      c.strokeRect(px(site.x) - 2, pz(site.z) - 2, 4, 4);
+    });
   c.fillStyle = '#e7c47d';
   c.beginPath();
   c.arc(50, 50, 5, 0, TAU);
