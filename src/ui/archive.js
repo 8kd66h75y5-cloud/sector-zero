@@ -1,8 +1,13 @@
+import { notes as recordings } from '../game/underground.js';
+const sector = (id) => (['rift', 'phantom', 'resonator'].includes(id) ? '12' : '07');
 import { archiveCount } from '../progression/rewards.js';
 import { variants } from '../game/data.js';
 
 // Only types actually present in Sector 07. The legacy boss is a separate entry.
 const records = {
+  phantom: ['Фантом', 'Периодически становится полупрозрачным. Следи за глазами.'],
+  rift: ['Разлом', 'Внутри круга импульс расходует на 25% больше энергии в течение трёх секунд.'],
+  resonator: ['Резонатор', 'Хранитель подземного узла. Сопоставь частоты на терминалах.'],
   crawler: ['Ползун', 'Техник в охристой каске. Держится низко у земли.'],
   station_guardian: ['Страж станции', 'Охраняет источник сигнала на пятой волне рубежа.'],
   walker: ['Ходок', 'Движется к реактору. Перехвати на открытой площадке.'],
@@ -21,7 +26,7 @@ export function archive(profile, selected, button) {
       button(
         'record',
         id,
-        `<b>${known.includes(id) ? records[id][0] : 'Неизвестный'}</b><small>07 / 0${i + 1}</small>`,
+        `<b>${known.includes(id) ? records[id][0] : 'Неизвестный'}</b><small>${sector(id)} / 0${i + 1}</small>`,
         active === id,
         false,
         'wide part',
@@ -47,7 +52,7 @@ export function archive(profile, selected, button) {
       : '<p>Запись закрыта · подобрать ячейку</p>');
   return {
     key: unlocked ? active : null,
-    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}${profile.progress.chapter07 === 3 ? '<p>Последний сигнал · Реактор передаёт неизвестный сигнал. Источник находится под городом.</p>' : ''}`,
-    right: `<div class="kicker">Сектор 07 · ${unlocked ? 'Изучен' : 'Нет данных'}</div>${detail}`,
+    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}${profile.progress.chapter12 ? recordings.map((t) => '<p>' + t + '</p>').join('') : ''}${profile.progress.chapter12 === 3 ? '<p>Аномалия реагирует на сигналы. В архиве обнаружены записи об операторах.</p>' : ''}${profile.progress.chapter07 === 3 ? '<p>Последний сигнал · Реактор передаёт неизвестный сигнал. Источник находится под городом.</p>' : ''}`,
+    right: `<div class="kicker">Сектор ${sector(active)} · ${unlocked ? 'Изучен' : 'Нет данных'}</div>${detail}`,
   };
 }

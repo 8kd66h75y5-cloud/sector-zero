@@ -15,7 +15,7 @@ export function toast(s) {
 }
 export function dialog(title, body, buttons) {
   $('overlay').innerHTML =
-    '<div class="dialog"><div class="eyebrow">SECTOR ZERO / 07</div><h2>' +
+    '<div class="dialog"><div class="eyebrow">SECTOR ZERO</div><h2>' +
     title +
     '</h2>' +
     body +
@@ -63,7 +63,7 @@ export function showResult(run, win, { reward, xp, bonus }) {
     win ? 'Эвакуация успешна' : 'Операция завершена',
     `<section class="summary">
       <div class="eyebrow">${mission(run.mode)?.name ?? (run.mode === 'mission' ? 'Последний реактор' : 'Выживание')} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
-      ${bonus?.chapterReward ? '<p>+120 CR учтены · Глава 2 открыта · Новая запись архива</p>' : ''}
+      ${bonus?.chapterReward ? `<p>+${bonus.chapterReward} CR учтены · Глава ${run.sector === '12' ? 3 : 2} открыта · Новая запись архива</p>` : ''}
       <div class="metrics">${metric('Волна', run.wave)}${metric('Очищено', run.kills)}${metric('Время', duration)}</div>
       <div class="earnings"><b>+${reward} CR</b><span>+${xp} XP · профиль, оператор и дрон</span></div>
       ${

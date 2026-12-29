@@ -7,6 +7,9 @@ export function createCrowd(THREE, parent, limit) {
   // Share one neutral textile material across palette variants. Emissive and
   // metallic parts keep their own surface response.
   const fabric = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  const ghost = fabric.clone();
+  ghost.transparent = true;
+  ghost.opacity = 0.65;
   const batches = new Map(),
     rigs = new WeakMap();
   function register(root) {
@@ -14,7 +17,7 @@ export function createCrowd(THREE, parent, limit) {
     root.traverse((piece) => {
       if (!piece.isMesh) return;
       const tinted = !piece.material.metalness && !piece.material.emissiveIntensity;
-      const material = tinted ? fabric : piece.material;
+      const material = tinted ? (root.userData.phantom ? ghost : fabric) : piece.material;
       const key = piece.geometry.id + ':' + material.id;
       let group = batches.get(key);
       if (!group) {
@@ -41,6 +44,7 @@ export function createCrowd(THREE, parent, limit) {
     );
     for (const group of batches.values()) group.count = 0;
     for (const root of roots) {
+      if (root.userData.phantom) ghost.opacity = root.userData.alpha;
       const parts = rigs.get(root) ?? register(root);
       // Include a margin for the actor's shadow, outstretched limbs and animation.
       bounds.center.copy(root.position);

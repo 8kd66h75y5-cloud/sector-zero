@@ -15,7 +15,8 @@ export function effect(r, x, z, y, color, type = 'spark') {
   if (r.fx.length > 32) r.fx.shift();
 }
 export function usePulse(r) {
-  if (r.fire > 0 || r.energy < r.mod.cost || r.phase !== 'combat') return false;
+  const cost = r.mod.cost * (r.inField ? 1.25 : 1);
+  if (r.fire > 0 || r.energy < cost || r.phase !== 'combat') return false;
   let near = r.enemies
     .filter((e) => dist(r, e) < 15 && clearPath(r, e))
     .sort((a, b) => dist(r, a) - dist(r, b))[0];
@@ -25,7 +26,7 @@ export function usePulse(r) {
     d = Math.hypot(dx, dz) || 1;
   r.face = Math.atan2(dx, dz);
   r.fire = r.mod.rate;
-  r.energy -= r.mod.cost;
+  r.energy -= cost;
   r.bolts.push({
     id: ++r.nextId,
     x: r.x,

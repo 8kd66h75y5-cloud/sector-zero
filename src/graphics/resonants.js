@@ -1,5 +1,8 @@
 // Sector 07 personnel. All measurements are local to the existing simulation scale.
 const uniforms = {
+  phantom: ['#9bbac2', '#a5baba', '#bfd4de'],
+  rift: ['#483954', '#594968', '#443551'],
+  resonator: ['#242e40', '#35445a', '#363c49'],
   crawler: ['#bc713c', '#d5853f', '#c49b45'],
   station_guardian: ['#586971', '#728085', '#465760'],
   walker: ['#78574b', '#a99f88', '#925e42'],
@@ -56,7 +59,7 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
     const runner = id === 'runner',
       crawler = id === 'crawler',
       guardian = id === 'station_guardian',
-      heavy = id === 'heavy' || guardian,
+      heavy = id === 'heavy' || guardian || id === 'resonator',
       boss = id === 'boss',
       broad = heavy || boss;
     const shirt = mat(style.fabric),
@@ -119,6 +122,14 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
     } else {
       mesh(head, 'round', 0, 0.342, -0.018, 0.182, 0.095, 0.168, webbing);
     }
+    if (id === 'phantom') mesh(body, 'shell', 0, -0.26, -0.1, 0.36, 0.78, 0.22, shirt);
+    if (id === 'rift')
+      for (const s of [-1, 1])
+        mesh(body, 'facet', s * 0.115, 0.33, 0.2, 0.08, 0.23, 0.09, mat('#8874b1', 0, 0.3, true)).rotation.z =
+          s * 0.32;
+    if (id === 'resonator')
+      for (const radius of [0.11, 0.21, 0.31])
+        mesh(body, 'ring', 0, 0.34, 0.34, radius, radius, 0.21, mat('#70d5ff', 0, 0.3, true));
     if (id === 'walker') {
       // Contrasting shirt placket, work pockets and a stitched 07 patch.
       box(body, 0, 0.31, 0.189, 0.026, 0.46, 0.02, webbing);
