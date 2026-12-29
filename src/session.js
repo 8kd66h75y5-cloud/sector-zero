@@ -161,6 +161,11 @@ export function createSession() {
     if (d.action === 'deploy' && status === 'menu') return start('expedition');
     if (d.hq) {
       if (menu.handleHQ(d.hq, d.value)) persist();
+    } else if (d.weather || d.reducedeffects) {
+      const key = d.weather ? 'weather' : 'reducedEffects';
+      profile[key] = !profile[key];
+      persist();
+      menu.renderMenu();
     } else if (d.effects) {
       profile.effects = !profile.effects;
       persist();
@@ -382,6 +387,8 @@ export function createSession() {
         host: $('world'),
         getPreview: menu.getPreview,
         getEffects: () => profile.effects,
+        getWeather: () => profile.weather,
+        getReduced: () => profile.reducedEffects,
         getQuality: () => profile.quality,
         onLost: () => setContextLost(true),
         onRestored: restore,

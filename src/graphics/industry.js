@@ -201,6 +201,8 @@ export function industrialYard(THREE, yard, { B, batch, building, random, flush 
     new THREE.PlaneGeometry(7, 7),
     new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(canvas),
+      color: 0xff9239,
+      toneMapped: false,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -210,6 +212,7 @@ export function industrialYard(THREE, yard, { B, batch, building, random, flush 
   lamps.forEach(([x, z], i) =>
     pool.setMatrixAt(i, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(x, 0.071, z)),
   );
+  pool.name = 'sector07-lamp-pools';
   details.add(pool);
   return details;
 }

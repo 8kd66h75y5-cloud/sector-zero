@@ -219,6 +219,9 @@ export function createMenu(profile) {
           <div class="setting">Графика<button data-quality="1">${names[profile.quality]}</button></div>
           <p>Авто подстраивает разрешение, тени и детализацию под частоту кадров. Эко снижает нагрузку.</p>
           ${toggle('effects', 'Анимация деталей')}
+          ${toggle('weather', 'Частицы погоды')}
+          ${toggle('reducedEffects', 'Меньше эффектов')}
+          <p>Погода скрыта в «Эко» и при уменьшенном движении.</p>
           ${toggle('sound', 'Звук')}
           ${Object.entries({ master: 'Общий', music: 'Музыка', ambience: 'Окружение', sfx: 'Эффекты' })
             .map(
