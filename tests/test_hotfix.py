@@ -544,6 +544,49 @@ class Hotfix(unittest.TestCase):
         self.assertEqual(self.ev("({...engine.renderer.info.memory})"),before)
         self.assertNotIn("helmet",self.ev("profile.units.operator.vanguard.loadout"))
 
+    def test_equipment_render_parity(self):
+        counts=self.ev("""async()=>{
+            const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');
+            const {createPrimitives}=await import('./src/graphics/primitives.js');
+            const {proceduralModels}=await import('./src/graphics/models.js');
+            const {roster,slots,parts}=await import('./src/progression/catalog.js');
+            const {modules}=await import('./src/game/data.js');
+            const models=proceduralModels(THREE,createPrimitives(THREE));
+            const counts=[];
+            for(const kind of ['operator','drone']){
+                const inspected=new Set();
+                for(const unit of roster[kind]){
+                    const definition=kind==='operator'?unit:modules[0];
+                    const create=look=>models[kind]({definition,look});
+                    const look={id:unit.id,loadout:{}};
+                    const fitting=create(look);
+                    function snapshot(model,preview){
+                        model.animate({look,preview,workshop:kind,orbit:0,face:0,speed:0,time:0,dt:1,effects:false});
+                        model.root.updateMatrixWorld(true);
+                        const parts=[];
+                        model.root.traverse(p=>{
+                            if(!p.isMesh)return;
+                            if(!p.matrixWorld.elements.every(Number.isFinite))throw Error('invalid matrix');
+                            parts.push([p.geometry.id,p.material.id,...p.matrixWorld.elements]);
+                        });
+                        return JSON.stringify(parts.sort());
+                    }
+                    const stock=snapshot(fitting,true);
+                    for(const [key,part] of Object.entries(parts)){
+                        if(!(part.slot in slots[kind])||part.only&&unit.id!==part.only)continue;
+                        look.loadout={[part.slot]:key};
+                        const current=snapshot(fitting,true);
+                        if(current===stock)throw Error('invisible '+key+' '+unit.id);
+                        if(current!==snapshot(create(look),false))throw Error('mismatch '+key+' '+unit.id);
+                        inspected.add(key);
+                    }
+                }
+                counts.push(inspected.size);
+            }
+            return counts;
+        }""")
+        self.assertEqual(counts,[41,42])
+
     def test_resonant_models(self):
         report=self.ev("""async()=>{
             const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');
