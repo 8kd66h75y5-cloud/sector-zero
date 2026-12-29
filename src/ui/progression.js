@@ -1,3 +1,4 @@
+import { chapters, available } from '../game/campaign.js';
 import { learn, resetSkills, mutate } from '../progression/talents.js';
 import { rewardRows, claim } from '../progression/rewards.js';
 import { skillTree, mutationPanel } from './evolution.js';
@@ -30,6 +31,7 @@ const sections = {
   techTree: 'Технологии',
   workshop: 'Мастерская',
   archive: 'Архив',
+  campaign: 'Кампания',
   tasks: 'Задания',
   rewards: 'Награды',
   skills: 'Навыки',
@@ -269,6 +271,8 @@ export function createHQ(p, resetOrbit) {
   }
   function body() {
     look = null;
+    if (page === 'campaign')
+      return `<section class="panel ledger">${chapters.map((c, n) => `<h3>${c.sector} · ${c.title}</h3><p>${p.progress['chapter' + c.sector] === 3 ? 'Получено' : 'Первое прохождение'} · ${c.reward} CR</p>${c.missions.map((m, i) => `<article><b>${n + 1}.${i + 1} ${m.name}</b><p>${m.goal}</p><button data-start="${m.id}" ${available(p, m.id) ? '' : 'disabled'}>${p.progress['chapter' + c.sector] > i ? 'Повторить' : available(p, m.id) ? 'Начать' : 'Пройди предыдущую миссию'}</button></article>`).join('')}`).join('')}</section>`;
     if (page === 'archive') {
       const entry = archive(p, record, button);
       look = { kind: 'archive', record: entry.key };

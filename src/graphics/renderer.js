@@ -1,3 +1,4 @@
+import { createNexus } from './nexus.js';
 import { summit } from './observatory.js';
 import { woodland } from './forest.js';
 import { complex } from './underground.js';
@@ -138,8 +139,11 @@ export function makeEngine(
   }
   window.addEventListener('resize', resize);
   quality();
-  let underground, forest, observatory;
+  let underground, forest, observatory, nexus;
   function render(r, t, dt) {
+    const central = r?.sector === '00';
+    if (central) nexus ??= createNexus(THREE, scene, primitives);
+    nexus?.(r);
     const high = r?.sector === '03';
     if (high) observatory ??= summit(THREE, scene, primitives);
     observatory?.(r);
@@ -151,7 +155,7 @@ export function makeEngine(
     underground?.(r);
     const game = !!r;
     const effects = detail && !reducedMotion.matches && getEffects();
-    yard.visible = game && !below && !outside && !high;
+    yard.visible = game && !below && !outside && !high && !central;
     hangar.visible = !game;
     dynamic.visible = game;
     scene.background.set(game ? '#a8b9b8' : '#182833');
@@ -167,6 +171,12 @@ export function makeEngine(
       scene.fog.density = 0.026;
       sun.color.set('#ffe5bd');
     } else sun.color.set('#ffdfad');
+    if (central) {
+      scene.background.set('#191627');
+      scene.fog.color.set('#322642');
+      scene.fog.density = 0.028;
+      hemi.intensity = 2.2;
+    }
     if (high) {
       scene.background.set('#a8c0d5');
       scene.fog.color.set('#c5d8e6');
@@ -261,7 +271,7 @@ export function makeEngine(
         look: r.operatorLook,
         effects,
       });
-      if (!below && !outside && !high) signals(r);
+      if (!below && !outside && !high && !central) signals(r);
       const sideX = Math.cos(r.face) * 1.28,
         sideZ = -Math.sin(r.face) * 1.28;
       const clearance = travelFraction(r, { x: r.x + sideX, z: r.z + sideZ }, 0.5);

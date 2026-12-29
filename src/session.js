@@ -1,3 +1,4 @@
+import { chooseEnding, endings } from './game/nexus.js';
 import { mission, available } from './game/campaign.js';
 import { clamp } from './math.js';
 import { createClock, STEP } from './clock.js';
@@ -11,6 +12,7 @@ import { $ } from './ui/dom.js';
 import { createMenu } from './ui/menu.js';
 import { updateHUD } from './ui/hud.js';
 import {
+  dialog,
   toast,
   updateToast,
   showUnavailable,
@@ -85,7 +87,12 @@ export function createSession() {
   function pause() {
     if (status !== 'game') return;
     transition('pause');
-    showPause();
+    if (run.free)
+      dialog('Свободное исследование', '<p>Прогресс кампании не меняется.</p>', [
+        ['resume', 'Продолжить', true],
+        ['home', 'В меню'],
+      ]);
+    else showPause();
   }
   function resume() {
     if (contextLost || status !== 'pause') return;
@@ -104,7 +111,7 @@ export function createSession() {
     menu.go('home');
   }
   function finish(win = false) {
-    if (!run || status === 'result') return;
+    if (!run || status === 'result' || run.free) return;
     transition('result');
     const rewards = recordResult(profile, run, win);
     persist();
@@ -118,6 +125,10 @@ export function createSession() {
 
   function handleButton(b) {
     const d = b.dataset;
+    if (status === 'choice') {
+      if (!contextLost && chooseEnding(run, d.action)) finish(true);
+      return;
+    }
     if (status !== 'menu' && !d.action && !d.perk && b.id !== 'pause') return;
     if (d.hq) {
       if (menu.handleHQ(d.hq, d.value)) persist();
@@ -218,6 +229,17 @@ export function createSession() {
     if (uiTime > 0.1 || run.phase !== 'combat') {
       uiTime = 0;
       updateHUD(run);
+    }
+    if (run.phase === 'choice') {
+      transition('choice');
+      dialog(
+        'Новый рассвет',
+        '<p>Выбери режим источника. Оба исхода открывают свободное исследование. Решение можно изменить при повторе миссии.</p>' +
+          Object.values(endings)
+            .map((e) => '<p><b>' + e.name + '</b> · ' + e.text + '</p>')
+            .join(''),
+        Object.entries(endings).map(([id, e]) => [id, e.name, true]),
+      );
     }
     if (run.phase === 'upgrade') upgrades();
     if (run.phase === 'done') finish(run.result);

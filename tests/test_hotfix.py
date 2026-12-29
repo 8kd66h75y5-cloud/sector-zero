@@ -302,6 +302,34 @@ class Hotfix(unittest.TestCase):
         self.ev("document.querySelector('[data-start=mission]').click()")
         self.assertEqual(self.ev("app.status"), "game")
 
+    def test_nexus_endings(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""()=>{app.home();for(const n of ['07','12','19','03'])profile.progress['chapter'+n]=3;
+                profile.progress.chapter00=2;app.menu.go('campaign')}""")
+            self.page.locator('[data-start=dawn]').tap()
+            for choice in ['isolate','restore']:
+                self.ev("""async()=>{
+                    const {spawnEnemy}=await import('./src/game/arrivals.js');
+                    tick(100);spawnEnemy(run);spawnEnemy(run);tick(180);
+                    run.stage=3;run.encounters.zero_core=1;tick(250)
+                }""")
+                self.assertEqual(self.ev('app.status'),'choice')
+                self.page.locator('[data-action='+choice+']').tap()
+                self.assertEqual(self.ev('profile.campaign.ending'),choice)
+                if choice=='isolate':
+                    self.page.locator('[data-action=retry]').tap()
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev("profile.history.slice(0,2).map(h=>h.ending)"),['restore','isolate'])
+            for sector in ['07','12','19','03','00']:
+                self.ev("s=>{app.start('free-'+s);tick(100);tick(200)}",sector)
+                self.assertEqual(self.ev("[run.sector,run.enemies.length,app.status]"),[sector,0,'game'])
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_observatory(self):
         try:
             self.ev("app.home();app.start('above')")

@@ -1,3 +1,4 @@
+import { endings } from '../game/nexus.js';
 import { chapters, mission, available } from '../game/campaign.js';
 import { skills, mutations } from '../progression/evolution.js';
 import { createHQ, inHQ } from './progression.js';
@@ -53,6 +54,7 @@ export function createMenu(profile) {
         ? `<br>${op.name} · ${drone.toUpperCase()} · +${row.xp ?? 0} XP · +${row.reward ?? 0} CR${bonus}
           <details><summary>Развитие отряда</summary>
           <p>${mission(row.mode)?.name ?? (row.mode === 'mission' ? 'Миссия' : row.mode === 'endless' ? 'Выживание' : 'Режим неизвестен')} · завершено волн ${Number.isSafeInteger(row.clearedWave) ? row.clearedWave : '—'}</p>
+          ${Object.hasOwn(endings, row.ending) ? '<p>Финал · ' + endings[row.ending].name + '</p>' : ''}
           <p>${op.name} · ${historyUnit(row.operator)}</p>
           <p>${drone.toUpperCase()} · ${historyUnit(row.drone)}</p></details>`
         : '';
@@ -89,6 +91,9 @@ export function createMenu(profile) {
               : '',
           )
           .join('') +
+        (profile.progress.chapter00 === 3
+          ? `<div class="panel mode"><div class="eyebrow">Свободное исследование</div>${chapters.map((c) => `<button data-start="free-${c.sector}">${c.sector} · ${c.title}</button>`).join('')}</div>`
+          : '') +
         '<div class="panel mode" data-no="01"><div class="eyebrow">ОСНОВНАЯ МИССИЯ</div><h3>ПОСЛЕДНИЙ РЕАКТОР</h3><p>Пять волн. Защити станцию, собирай энергию и выбирай улучшения между волнами.</p><button class="primary" data-start="mission">НАЧАТЬ ОПЕРАЦИЮ ↗</button></div><div class="panel mode" data-no="∞"><div class="eyebrow">ВЫЖИВАНИЕ</div><h3>БЕСКОНЕЧНЫЙ СЕКТОР</h3><p>Неограниченные волны, новые аномалии и развитие снаряжения в каждом заходе.</p><button class="primary" data-start="endless">НАЧАТЬ ВЫЖИВАНИЕ ↗</button></div></div>';
     }
     if (page === 'gear') {

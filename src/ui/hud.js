@@ -47,14 +47,17 @@ export function updateHUD(run) {
   $('corebar').style.width = r.core + '%';
   $('energybar').style.width = (100 * r.energy) / r.maxenergy + '%';
   $('flash').style.opacity = r.hurt > 0 ? 0.8 : 0;
-  const hint =
-    r.sector === '03'
-      ? 'Квадрат — цель · Круг — поле'
-      : r.sector === '19'
-        ? 'Квадрат — цель · Кольцо — защита'
-        : r.sector === '12'
-          ? 'Квадрат — цель · Круг — поле Разлома'
-          : 'Бирюзовый — тайник · Оранжевый — угроза';
+  const hint = r.free
+    ? 'Исследование · выход через паузу'
+    : r.sector === '00'
+      ? 'Квадрат — цель · ◇ — защита'
+      : r.sector === '03'
+        ? 'Квадрат — цель · Круг — поле'
+        : r.sector === '19'
+          ? 'Квадрат — цель · Кольцо — защита'
+          : r.sector === '12'
+            ? 'Квадрат — цель · Круг — поле Разлома'
+            : 'Бирюзовый — тайник · Оранжевый — угроза';
   if ($('hint').textContent !== hint) $('hint').textContent = hint;
   $('hint').classList.toggle('hidden', r.time > 9);
   let c = $('minimap').getContext('2d');
@@ -92,7 +95,16 @@ export function updateHUD(run) {
   } else if (r.mode === 'frontier')
     $('phase').textContent = 'ПОЛЕ ' + '◆'.repeat(r.clearedWave) + '◇'.repeat(5 - r.clearedWave);
   c.strokeStyle = '#63ffcd';
-  if (r.sector === '12') {
+  if (r.free) {
+    $('phase').textContent = 'Свободное исследование';
+    $('wave').textContent = 'Сектор ' + r.sector;
+    $('goal').textContent = 'Без волн и наград';
+  } else if (r.sector === '00') {
+    if (!target) $('phase').textContent = 'Останови Ядро ZERO';
+    $('wave').textContent = 'Узел · ' + r.stage + '/3';
+    const unit = r.enemies.find((e) => e.kind === 'zero');
+    if (unit) $('goal').textContent = unit.barrier ? '◇ Нулевой · защита' : '○ Нулевой · открыт';
+  } else if (r.sector === '12') {
     if (r.mode === 'transmitter' && r.stage === 1 && !target) {
       $('phase').textContent = 'Сканирование · ' + Math.floor(r.labRange) + ' м';
       c.beginPath();

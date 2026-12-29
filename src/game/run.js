@@ -1,14 +1,16 @@
 import { selectMap } from './physics.js';
 
-import { finishStory, mission } from './campaign.js';
+import { finishStory, mission, freeSector } from './campaign.js';
 import { completeProgress } from './support.js';
 import { operators, modules, perks } from './data.js';
 export function makeRun(mode = 'mission', oi = 0, mi = 0) {
-  const sector = mission(mode)?.sector ?? '07';
+  const free = freeSector(mode);
+  const sector = free ?? mission(mode)?.sector ?? '07';
   selectMap(sector);
   let op = operators[oi] || operators[0];
   return {
     sector,
+    free: !!free,
     stage: 0,
     fields: [],
     nextId: 0,
@@ -104,6 +106,7 @@ export function recordResult(profile, run, win) {
     Object.assign(profile.history[0], {
       mode: run.mode,
       sector: run.sector,
+      ending: run.ending ?? null,
       recordedAt: Date.now(),
       operator: run.operatorLook,
       drone: run.droneLook,
