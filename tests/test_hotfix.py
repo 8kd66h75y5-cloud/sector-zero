@@ -77,6 +77,34 @@ class Hotfix(unittest.TestCase):
         self.errors.clear()
         self.assertEqual(errors, [])
 
+    def test_sector_lighting_and_particle_reuse(self):
+        self.addCleanup(self.bind_modules)
+        self.addCleanup(self.page.reload)
+        result=self.ev("""()=>{
+            for(const s of ['07','12','19','03'])profile.progress['chapter'+s]=3;
+            profile.quality='auto';engine.quality();
+            const renderer=engine.renderer,draw=renderer.render,rows=[];
+            renderer.render=s=>{
+                const rain=s.getObjectByName('sector07-rain');
+                const motes=s.getObjectByName('sector-motes');
+                rows.push([run.sector,!!rain?.visible,!!motes?.visible,
+                    motes?.geometry.id,s.fog.color.getHexString(),s.background.getHexString()]);
+            };
+            try{
+                for(const sector of ['03','00','19','12','07','03']){
+                    app.start(sector==='07'?'expedition':'expedition-'+sector);
+                    run.time=300;engine.render(run,0,.016);
+                }
+                profile.quality='low';engine.quality();engine.render(run,0,.016);
+                return rows;
+            }finally{renderer.render=draw}
+        }""")
+        self.assertEqual([x[:3] for x in result],[
+            ['03',False,True],['00',False,True],['19',True,False],
+            ['12',False,False],['07',True,False],['03',False,True],['03',False,False]])
+        self.assertEqual(len(set(x[3] for x in result)),1)
+        self.assertEqual(len(set(x[4] for x in result)),5)
+        self.assertEqual(result[0][4:],result[5][4:])
     def test_atmosphere_clock_and_settings(self):
         old=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:

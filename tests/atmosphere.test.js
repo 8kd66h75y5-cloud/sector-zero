@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lightPhase, weatherBudget } from '../src/graphics/atmosphere.js';
+import { localLight, lightPhase, weatherBudget } from '../src/graphics/atmosphere.js';
 test('four continuous phases use active seconds and wrap every twenty minutes', () => {
   const r = { mode: 'endless', sector: '07' };
   for (const t of [0, 300, 600, 900, 1200]) {
@@ -40,4 +40,14 @@ test('sky preview inherits audio preferences and stores weather separately', () 
   assert.equal(readProfile(storage, '095sky').weather, false);
   assert.equal(readProfile(storage, '095audio').weather, true);
   assert.equal(readProfile(storage).reducedEffects, false);
+});
+test('outdoor campaign lighting is mission-specific while indoor light tracks terminals', () => {
+  for (const mode of ['horizon', 'memory', 'circuit', 'above', 'chart', 'zero']) {
+    assert.equal(lightPhase({ mode, time: 0 }), lightPhase({ mode, time: 517 }));
+  }
+  assert.equal(localLight({ sector: '12', mode: 'tunnels', stage: 0 }), 0);
+  assert.equal(localLight({ sector: '12', mode: 'tunnels', stage: 1 }), 1);
+  assert.equal(localLight({ sector: '12', mode: 'expedition', stage: 0 }), 1);
+  assert.equal(localLight({ sector: '00', mode: 'dawn', stage: 3 }), 1);
+  assert.equal(localLight({ sector: '00', mode: 'dawn', stage: 0 }), 0);
 });

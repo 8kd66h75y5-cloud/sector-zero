@@ -162,7 +162,7 @@ export function makeEngine(
     observatory?.(r);
     const outside = r?.sector === '19';
     if (outside) forest ??= woodland(THREE, scene, primitives);
-    forest?.(r);
+    forest?.(r, detail && !reducedMotion.matches && !getReduced() && getEffects());
     const below = r?.sector === '12';
     if (below) underground ??= complex(THREE, scene, primitives);
     underground?.(r);
@@ -179,31 +179,6 @@ export function makeEngine(
     hemi.intensity = game ? 2.05 : preview.workshop ? 3.25 : 1.6;
     sun.intensity = game || preview.workshop ? 3.1 : 2.1;
 
-    if (outside) {
-      scene.background.set('#a8b7a0');
-      scene.fog.color.set('#a8b7a0');
-      scene.fog.density = 0.026;
-      sun.color.set('#ffe5bd');
-    } else sun.color.set('#ffdfad');
-    if (central) {
-      scene.background.set('#191627');
-      scene.fog.color.set('#322642');
-      scene.fog.density = 0.028;
-      hemi.intensity = 2.2;
-    }
-    if (high) {
-      scene.background.set('#a8c0d5');
-      scene.fog.color.set('#c5d8e6');
-      scene.fog.density = 0.027;
-      sun.color.set('#e5f2ff');
-    }
-    if (below) {
-      scene.background.set('#0b1928');
-      scene.fog.color.set('#172736');
-      scene.fog.density = 0.038;
-      hemi.intensity = r.mode === 'tunnels' && !r.stage ? 0.65 : 2.55;
-      sun.intensity = 1.35;
-    }
     atmosphere(r, weatherBudget(getQuality(), budget.level, getWeather(), reduced));
     if (!game) {
       const { op, mod, showMod, home, orbit, zoom, workshop, operatorLook, droneLook } = preview;
