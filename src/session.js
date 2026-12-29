@@ -81,7 +81,11 @@ export function createSession() {
     engine.reset();
     updateHUD(run);
     if (mission(mode)) run.notice = '';
-    toast(mission(mode)?.goal ?? 'СТАНЦИЯ АКТИВНА');
+    toast(
+      mode === 'expedition'
+        ? 'Найди терминал · квадрат на карте'
+        : (mission(mode)?.goal ?? 'СТАНЦИЯ АКТИВНА'),
+    );
     beep(540, 0.2);
   }
   function pause() {
@@ -92,6 +96,15 @@ export function createSession() {
         ['resume', 'Продолжить', true],
         ['home', 'В меню'],
       ]);
+    else if (run.mode === 'expedition')
+      dialog(
+        'Экспедиция · 07',
+        '<p>Посети терминал и собери хотя бы один тайник. Вернись к метке штаба у реактора. При досрочном выходе груз и награды не сохраняются.</p>',
+        [
+          ['resume', 'Продолжить', true],
+          ['finish', 'Выйти без груза'],
+        ],
+      );
     else showPause();
   }
   function resume() {
@@ -130,6 +143,18 @@ export function createSession() {
       return;
     }
     if (status !== 'menu' && !d.action && !d.perk && b.id !== 'pause') return;
+    if (d.action === 'brief' && status === 'menu') {
+      dialog(
+        'Инструктаж · 07',
+        '<p>Двигайся левым стиком, поворачивай камеру справа. В бою собирай энергоячейки и нажимай «Способность» для активации умения.</p><p>В экспедиции подойди к терминалу и бирюзовым тайникам. Квадрат на карте укажет обратный путь к штабу. После возвращения открой мастерскую для создания деталей.</p>',
+        [
+          ['deploy', 'В сектор', true],
+          ['close', 'Назад'],
+        ],
+      );
+      return;
+    }
+    if (d.action === 'deploy' && status === 'menu') return start('expedition');
     if (d.hq) {
       if (menu.handleHQ(d.hq, d.value)) persist();
     } else if (d.effects) {

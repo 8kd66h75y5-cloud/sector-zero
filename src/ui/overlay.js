@@ -56,18 +56,27 @@ export function showUpgrades(run) {
   );
 }
 export function showResult(run, win, { reward, xp, bonus }) {
+  const expedition = run.mode === 'expedition';
   const seconds = Math.floor(run.time);
   const duration = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const materials = bonus?.collected;
   const metric = (label, value) => `<div><small>${label}</small><b>${value}</b></div>`;
   dialog(
-    run.ending ? endings[run.ending].name : win ? 'Эвакуация успешна' : 'Операция завершена',
+    expedition
+      ? win
+        ? 'Груз доставлен'
+        : 'Экспедиция прервана'
+      : run.ending
+        ? endings[run.ending].name
+        : win
+          ? 'Эвакуация успешна'
+          : 'Операция завершена',
     `<section class="summary">
-      <div class="eyebrow">${mission(run.mode)?.name ?? (run.mode === 'mission' ? 'Последний реактор' : 'Выживание')} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
+      <div class="eyebrow">${expedition ? 'Экспедиция 07' : (mission(run.mode)?.name ?? (run.mode === 'mission' ? 'Последний реактор' : 'Выживание'))} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
       ${run.ending ? `<p>${endings[run.ending].text} Свободное исследование открыто.</p>` : ''}
       ${run.mode === 'symbiosis' && win ? '<p>Испытание пройдено · CHIMERA доступна в ангаре.</p>' : ''}
       ${bonus?.chapterReward ? `<p>+${bonus.chapterReward} CR учтены · ${run.ending ? 'Сюжет завершён' : 'Глава ' + (mission(run.mode).number + 2) + ' открыта'} · Новая запись архива</p>` : ''}
-      <div class="metrics">${metric('Волна', run.wave)}${metric('Очищено', run.kills)}${metric('Время', duration)}</div>
+      <div class="metrics">${expedition ? metric('Терминал', run.stage ? '✓' : '—') + metric('Тайники', run.surveyed.toString(2).split('1').length - 1 + '/4') : metric('Волна', run.wave) + metric('Очищено', run.kills)}${metric('Время', duration)}</div>
       <div class="earnings"><b>+${reward} CR</b><span>+${xp} XP · профиль, оператор и дрон</span></div>
       ${
         materials

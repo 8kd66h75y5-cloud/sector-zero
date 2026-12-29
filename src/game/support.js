@@ -1,4 +1,5 @@
 import { effect } from './combat.js';
+import { cargo } from './expedition.js';
 import { onOperation } from '../progression/rewards.js';
 import { travelFraction } from './physics.js';
 import { dist } from '../math.js';
@@ -56,12 +57,15 @@ export function completeProgress(p, r, xp) {
   // Carry fractional gather gains across operations in hundredths of scrap.
   const metal = Math.round(r.cellsCollected * 200 * r.droneStats.gather) + (p.progress.metalRemainder ?? 0);
   p.progress.metalRemainder = metal % 100;
-  const collected = {
-    scrap: Math.floor(metal / 100),
-    circuits: r.clearedWave * 2,
-    polymer: r.cellsCollected,
-    crystal: Math.floor(r.clearedWave / 5),
-  };
+  const collected =
+    r.mode === 'expedition'
+      ? cargo(r.result && r.phase === 'done' && r.stage ? r.surveyed : 0)
+      : {
+          scrap: Math.floor(metal / 100),
+          circuits: r.clearedWave * 2,
+          polymer: r.cellsCollected,
+          crystal: Math.floor(r.clearedWave / 5),
+        };
   for (const [key, n] of Object.entries(collected)) p.materials[key] += n;
   collected.scrap += bonus.scrap + (bonus.aurora === false ? 30 : 0);
   bonus.collected = collected;

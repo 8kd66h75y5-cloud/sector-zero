@@ -207,27 +207,29 @@ function valid(p, old = false) {
 
 export function readProfile(storage, preview = false) {
   const key =
-    preview === '0900'
-      ? KEY + '-preview-0900'
-      : preview === '0903'
-        ? KEY + '-preview-0903'
-        : preview === '0919'
-          ? KEY + '-preview-0919'
-          : preview === '0912'
-            ? KEY + '-preview-0912'
-            : preview === '09'
-              ? KEY + '-preview-09'
-              : preview === '08b'
-                ? KEY + '-preview-08b'
-                : preview === '06b'
-                  ? KEY + '-preview-06b'
-                  : preview === '08a'
-                    ? KEY + '-preview-08a'
-                    : preview === '07a'
-                      ? KEY + '-preview-07a'
-                      : preview
-                        ? PREVIEW
-                        : KEY;
+    preview === '09exp'
+      ? KEY + '-preview-09exp'
+      : preview === '0900'
+        ? KEY + '-preview-0900'
+        : preview === '0903'
+          ? KEY + '-preview-0903'
+          : preview === '0919'
+            ? KEY + '-preview-0919'
+            : preview === '0912'
+              ? KEY + '-preview-0912'
+              : preview === '09'
+                ? KEY + '-preview-09'
+                : preview === '08b'
+                  ? KEY + '-preview-08b'
+                  : preview === '06b'
+                    ? KEY + '-preview-06b'
+                    : preview === '08a'
+                      ? KEY + '-preview-08a'
+                      : preview === '07a'
+                        ? KEY + '-preview-07a'
+                        : preview
+                          ? PREVIEW
+                          : KEY;
   let raw = null,
     profile,
     legacy = false,
@@ -239,7 +241,8 @@ export function readProfile(storage, preview = false) {
     raw = store.getItem(key) ?? null;
     const seed =
       preview && raw === null
-        ? ((preview === '0900'
+        ? ((preview === '09exp' ? store.getItem(KEY + '-preview-0900') : null) ??
+          (['09exp', '0900'].includes(preview)
             ? ['0903', '0919', '0912', '09']
                 .map((id) => store.getItem(KEY + '-preview-' + id))
                 .find((v) => v != null)

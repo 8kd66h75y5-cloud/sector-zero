@@ -47,17 +47,20 @@ export function updateHUD(run) {
   $('corebar').style.width = r.core + '%';
   $('energybar').style.width = (100 * r.energy) / r.maxenergy + '%';
   $('flash').style.opacity = r.hurt > 0 ? 0.8 : 0;
-  const hint = r.free
-    ? 'Исследование · выход через паузу'
-    : r.sector === '00'
-      ? 'Квадрат — цель · ◇ — защита'
-      : r.sector === '03'
-        ? 'Квадрат — цель · Круг — поле'
-        : r.sector === '19'
-          ? 'Квадрат — цель · Кольцо — защита'
-          : r.sector === '12'
-            ? 'Квадрат — цель · Круг — поле Разлома'
-            : 'Бирюзовый — тайник · Оранжевый — угроза';
+  const hint =
+    r.mode === 'expedition'
+      ? 'Квадрат — цель · Бирюзовый — тайник'
+      : r.free
+        ? 'Исследование · выход через паузу'
+        : r.sector === '00'
+          ? 'Квадрат — цель · ◇ — защита'
+          : r.sector === '03'
+            ? 'Квадрат — цель · Круг — поле'
+            : r.sector === '19'
+              ? 'Квадрат — цель · Кольцо — защита'
+              : r.sector === '12'
+                ? 'Квадрат — цель · Круг — поле Разлома'
+                : 'Бирюзовый — тайник · Оранжевый — угроза';
   if ($('hint').textContent !== hint) $('hint').textContent = hint;
   $('hint').classList.toggle('hidden', r.time > 9);
   let c = $('minimap').getContext('2d');
@@ -158,6 +161,17 @@ export function updateHUD(run) {
       if (r.surveyed & (1 << i)) return;
       c.strokeRect(px(site.x) - 2, pz(site.z) - 2, 4, 4);
     });
+  if (r.mode === 'expedition') {
+    $('wave').textContent = 'Тайники · ' + sites.filter((_, i) => r.surveyed & (1 << i)).length + '/4';
+    $('goal').textContent =
+      (r.stage ? '✓' : '○') +
+      ' Связь · ' +
+      (r.surveyed ? '✓' : '○') +
+      ' Груз · ' +
+      (r.result ? '✓' : '○') +
+      ' Штаб';
+    $('salvage').textContent = 'Сектор 07';
+  }
   c.fillStyle = '#e7c47d';
   c.beginPath();
   c.arc(50, 50, 5, 0, TAU);

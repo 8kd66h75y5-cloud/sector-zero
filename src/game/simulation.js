@@ -1,3 +1,4 @@
+import { explore } from './expedition.js';
 import { updateNexus } from './nexus.js';
 import { localFields } from './observatory.js';
 import { shields } from './forest.js';
@@ -34,6 +35,10 @@ export function step(r, dt, input, random = Math.random) {
   if (r.stats) updateSupport(r, dt, input.ability);
 
   movePlayer(r, dt, input);
+  if (r.mode === 'expedition') {
+    r.fx = r.fx.filter((f) => (f.life -= dt) > 0);
+    return explore(r);
+  }
   if (r.free) return;
   if (r.sector === '00') updateNexus(r);
   advanceArrivals(r, dt, random);

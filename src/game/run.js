@@ -59,6 +59,7 @@ export function makeRun(mode = 'mission', oi = 0, mi = 0) {
 }
 export function beginWave(r) {
   r.phase = 'combat';
+  if (r.mode === 'expedition') return;
   r.quota = 5 + Math.min(17, r.wave * 2);
   r.spawned = 0;
   r.cleared = 0;
@@ -86,11 +87,13 @@ export function applyPerk(r, id) {
 }
 export function recordResult(profile, run, win) {
   if (run.recorded) return run.recorded;
+  const expedition = run.mode === 'expedition';
+  if (expedition) win = !!(win && run.phase === 'done' && run.result && run.stage && run.surveyed);
   let reward = run.credits + (win ? 60 : 0),
-    xp = run.kills * 5 + Math.floor(run.time / 8) + (win ? 100 : 0);
+    xp = run.kills * 5 + (expedition ? 0 : Math.floor(run.time / 8)) + (win ? 100 : 0);
   const bonus = run.stats ? completeProgress(profile, run, xp) : null;
   if (bonus) reward += bonus.credits;
-  if (win && bonus) {
+  if (win && bonus && !expedition) {
     const chapterReward = finishStory(profile, run);
     if (chapterReward) {
       bonus.chapterReward = chapterReward;
@@ -100,11 +103,12 @@ export function recordResult(profile, run, win) {
   profile.xp += xp;
   profile.credits += reward;
   profile.games++;
-  profile.best = Math.max(profile.best, run.wave);
+  if (!expedition) profile.best = Math.max(profile.best, run.wave);
   profile.history.unshift({ win, wave: run.wave, kills: run.kills, time: Math.floor(run.time) });
   if (bonus)
     Object.assign(profile.history[0], {
       mode: run.mode,
+      ...(expedition ? { surveyed: run.surveyed, landmark: !!run.stage } : {}),
       sector: run.sector,
       ending: run.ending ?? null,
       recordedAt: Date.now(),
