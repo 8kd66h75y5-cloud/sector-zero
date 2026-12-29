@@ -302,6 +302,32 @@ class Hotfix(unittest.TestCase):
         self.ev("document.querySelector('[data-start=mission]').click()")
         self.assertEqual(self.ev("app.status"), "game")
 
+    def test_challenge_selection(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""()=>{app.home();delete profile.progress.challenges;
+                profile.history=[];profile.progress.chapter07=0;app.menu.go('play')}""")
+            self.page.locator('[data-page=trials]').tap()
+            choose=self.page.locator('[data-hq=trial][data-value=signal]')
+            self.assertTrue(choose.is_disabled())
+            self.ev("profile.progress.chapter07=1;app.menu.go('trials')")
+            before=self.ev('profile.materials.crystal')
+            explorer_button=self.page.locator('[data-hq=trial][data-value=explorer]')
+            explorer_button.tap()
+            choose.tap()
+            self.assertEqual(self.ev('profile.progress.challenges.active'),'signal')
+            self.page.locator('[data-start=signal]').tap()
+            self.ev("tick(100);run.x=-29;run.z=-25;tick(200)")
+            self.assertEqual(self.ev('app.status'),'result')
+            self.assertIn('Стабильный сигнал',self.page.locator('#overlay').inner_text())
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev('[profile.progress.challenges.active,profile.progress.challenges.signal,profile.materials.crystal]'),[None,1,before+1])
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_expedition(self):
         old=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:

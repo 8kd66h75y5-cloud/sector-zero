@@ -1,3 +1,4 @@
+import { finishChallenge } from '../progression/challenges.js';
 import { selectMap } from './physics.js';
 
 import { finishStory, mission, freeSector } from './campaign.js';
@@ -100,6 +101,7 @@ export function recordResult(profile, run, win) {
       reward += chapterReward;
     }
   }
+  if (bonus) finishChallenge(profile, run, win, bonus);
   profile.xp += xp;
   profile.credits += reward;
   profile.games++;

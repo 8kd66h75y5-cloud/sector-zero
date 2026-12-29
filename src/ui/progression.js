@@ -1,3 +1,4 @@
+import { challenges, selectChallenge, unlocked, prize } from '../progression/challenges.js';
 import { chapters, available } from '../game/campaign.js';
 import { learn, resetSkills, mutate } from '../progression/talents.js';
 import { rewardRows, claim } from '../progression/rewards.js';
@@ -33,6 +34,7 @@ const sections = {
   archive: 'Архив',
   campaign: 'Кампания',
   tasks: 'Задания',
+  trials: 'Испытания',
   rewards: 'Награды',
   skills: 'Навыки',
   mutations: 'Мутации',
@@ -93,6 +95,23 @@ function rows(result, saved) {
   });
 }
 
+function trialList(p) {
+  const ready = unlocked(p),
+    state = p.progress.challenges;
+  return `<section class="panel ledger"><h3>Постоянные испытания</h3>
+ <p>${ready ? 'Выбери одно испытание. Без срока. После выполнения награда поступит автоматически.' : 'Заверши первую операцию, чтобы выбрать испытание.'}</p>
+ ${Object.entries(challenges)
+   .map(([id, t]) => {
+     const active = state?.active === id,
+       count = state?.[id] ?? 0;
+     return `<article><b>${t.name} · ${active ? 'В работе' : count ? 'Пройдено ×' + count : ready ? 'Доступно' : 'Закрыто'}</b>
+ <p>${t.goal}</p><p>Впервые · ${prize(0).label} / Повтор · ${prize(1).label}</p>
+ ${button('trial', active ? '' : id, active ? 'Отменить' : state?.active ? 'Сменить задачу' : count ? 'Повторить' : 'Выбрать', active, !ready)}
+ ${!active ? '' : t.mode ? `<button data-start="${t.mode}">Начать · ${prize(count).label}</button>` : button('section', 'workshop', 'К рецептам')}
+ </article>`;
+   })
+   .join('')}</section>`;
+}
 function ledger(p, page) {
   const groups =
     page === 'tasks'
@@ -271,6 +290,7 @@ export function createHQ(p, resetOrbit) {
   }
   function body() {
     look = null;
+    if (page === 'trials') return trialList(p);
     if (page === 'campaign')
       return `<section class="panel ledger">${chapters.map((c, n) => `<h3>${c.sector} · ${c.title}</h3><p>${p.progress['chapter' + c.sector] === 3 ? 'Получено' : 'Первое прохождение'} · ${c.reward} CR</p>${c.missions.map((m, i) => `<article><b>${n + 1}.${i + 1} ${m.name}</b><p>${m.goal}</p><button data-start="${m.id}" ${available(p, m.id) ? '' : 'disabled'}>${p.progress['chapter' + c.sector] > i ? 'Повторить' : available(p, m.id) ? 'Начать' : 'Пройди предыдущую миссию'}</button></article>`).join('')}`).join('')}</section>`;
     if (page === 'archive') {
@@ -373,6 +393,7 @@ export function createHQ(p, resetOrbit) {
       if (['recipe', 'tech', 'mode'].includes(action)) $('sub').querySelector('.workDetail').scrollTop = 0;
       return write;
     }
+    if (action === 'trial' && page === 'trials') write = selectChallenge(p, value || null);
     if (action === 'skill' && page === 'skills') skill = value;
     if (action === 'claim' && ['tasks', 'rewards'].includes(page)) write = claim(p, value);
     if (page === 'skills' && owns(p, kind, id)) {

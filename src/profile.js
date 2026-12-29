@@ -1,3 +1,4 @@
+import { validChallenges } from './progression/challenges.js';
 import { campaignState } from './game/campaign.js';
 import { endings } from './game/nexus.js';
 import { validLedger, initialLedger } from './progression/rewards.js';
@@ -124,6 +125,7 @@ function valid(p, old = false) {
     (p.progress.chapter03 && p.progress.chapter19 !== 3)
   )
     return false;
+  if (!validChallenges(p.progress.challenges)) return false;
   const final = p.progress.chapter00 ?? 0;
   if (!counter(final) || final > 3 || (final && p.progress.chapter03 !== 3)) return false;
   if (final === 3 ? !Object.hasOwn(endings, p.campaign?.ending) : p.campaign?.ending != null) return false;
@@ -206,30 +208,29 @@ function valid(p, old = false) {
 }
 
 export function readProfile(storage, preview = false) {
-  const key =
-    preview === '09exp'
-      ? KEY + '-preview-09exp'
-      : preview === '0900'
-        ? KEY + '-preview-0900'
-        : preview === '0903'
-          ? KEY + '-preview-0903'
-          : preview === '0919'
-            ? KEY + '-preview-0919'
-            : preview === '0912'
-              ? KEY + '-preview-0912'
-              : preview === '09'
-                ? KEY + '-preview-09'
-                : preview === '08b'
-                  ? KEY + '-preview-08b'
-                  : preview === '06b'
-                    ? KEY + '-preview-06b'
-                    : preview === '08a'
-                      ? KEY + '-preview-08a'
-                      : preview === '07a'
-                        ? KEY + '-preview-07a'
-                        : preview
-                          ? PREVIEW
-                          : KEY;
+  const key = ['09exp', '09trial'].includes(preview)
+    ? KEY + '-preview-' + preview
+    : preview === '0900'
+      ? KEY + '-preview-0900'
+      : preview === '0903'
+        ? KEY + '-preview-0903'
+        : preview === '0919'
+          ? KEY + '-preview-0919'
+          : preview === '0912'
+            ? KEY + '-preview-0912'
+            : preview === '09'
+              ? KEY + '-preview-09'
+              : preview === '08b'
+                ? KEY + '-preview-08b'
+                : preview === '06b'
+                  ? KEY + '-preview-06b'
+                  : preview === '08a'
+                    ? KEY + '-preview-08a'
+                    : preview === '07a'
+                      ? KEY + '-preview-07a'
+                      : preview
+                        ? PREVIEW
+                        : KEY;
   let raw = null,
     profile,
     legacy = false,
@@ -241,8 +242,9 @@ export function readProfile(storage, preview = false) {
     raw = store.getItem(key) ?? null;
     const seed =
       preview && raw === null
-        ? ((preview === '09exp' ? store.getItem(KEY + '-preview-0900') : null) ??
-          (['09exp', '0900'].includes(preview)
+        ? ((preview === '09trial' ? store.getItem(KEY + '-preview-09exp') : null) ??
+          (['09exp', '09trial'].includes(preview) ? store.getItem(KEY + '-preview-0900') : null) ??
+          (['09trial', '09exp', '0900'].includes(preview)
             ? ['0903', '0919', '0912', '09']
                 .map((id) => store.getItem(KEY + '-preview-' + id))
                 .find((v) => v != null)
