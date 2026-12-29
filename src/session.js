@@ -1,3 +1,4 @@
+import { mission, available } from './game/campaign.js';
 import { clamp } from './math.js';
 import { createClock, STEP } from './clock.js';
 import { createControls } from './input.js';
@@ -67,6 +68,7 @@ export function createSession() {
       showUnavailable();
       return;
     }
+    if (!['mission', 'endless'].includes(mode) && !available(profile, mode)) return;
     run = makeRun(mode, profile.operator, profile.module);
     prepareRun(run, profile);
     beginWave(run);
@@ -76,7 +78,8 @@ export function createSession() {
     $('hud').classList.remove('hidden');
     engine.reset();
     updateHUD(run);
-    toast('СТАНЦИЯ АКТИВНА');
+    if (mission(mode)) run.notice = '';
+    toast(mission(mode)?.goal ?? 'СТАНЦИЯ АКТИВНА');
     beep(540, 0.2);
   }
   function pause() {
@@ -169,7 +172,7 @@ export function createSession() {
   });
 
   function showReady() {
-    $('boot').textContent = '0.8B · 3D ГОТОВ';
+    $('boot').textContent = '0.9 · 3D ГОТОВ';
     $('boot').classList.remove('error');
   }
   function setContextLost(lost) {

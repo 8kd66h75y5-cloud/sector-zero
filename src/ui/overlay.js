@@ -1,3 +1,4 @@
+import { mission } from '../game/campaign.js';
 import { $ } from './dom.js';
 import { perks } from '../game/data.js';
 let toastUntil = 0;
@@ -61,7 +62,8 @@ export function showResult(run, win, { reward, xp, bonus }) {
   dialog(
     win ? 'Эвакуация успешна' : 'Операция завершена',
     `<section class="summary">
-      <div class="eyebrow">${run.mode === 'mission' ? 'Последний реактор' : 'Выживание'} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
+      <div class="eyebrow">${mission(run.mode)?.name ?? (run.mode === 'mission' ? 'Последний реактор' : 'Выживание')} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
+      ${bonus?.chapterReward ? '<p>+120 CR учтены · Глава 2 открыта · Новая запись архива</p>' : ''}
       <div class="metrics">${metric('Волна', run.wave)}${metric('Очищено', run.kills)}${metric('Время', duration)}</div>
       <div class="earnings"><b>+${reward} CR</b><span>+${xp} XP · профиль, оператор и дрон</span></div>
       ${

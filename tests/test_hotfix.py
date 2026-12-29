@@ -302,6 +302,25 @@ class Hotfix(unittest.TestCase):
         self.ev("document.querySelector('[data-start=mission]').click()")
         self.assertEqual(self.ev("app.status"), "game")
 
+    def test_chapter07(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""()=>{app.home();app.menu.go('play');app.start('frontier')}""")
+            self.assertEqual(self.ev('app.status'),'menu')
+            self.page.locator('[data-start=signal]').tap()
+            self.ev("""async()=>{const {sites}=await import('./src/game/sector.js');
+                tick(100);run.x=sites[0].x;run.z=sites[0].z;tick(180)}""")
+            self.assertEqual(self.ev('profile.progress.chapter07'),1)
+            self.page.reload()
+            self.bind_modules()
+            self.ev("app.menu.go('play')")
+            self.assertFalse(self.page.locator('[data-start=power]').is_disabled())
+            self.assertTrue(self.page.locator('[data-start=frontier]').is_disabled())
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_mission_rewards_and_retry(self):
         games = self.ev("profile.games")
         self.ev("""() => {
@@ -379,7 +398,7 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_preview_profile_isolation(self):
-        for version in ('0.6a', '0.7a', '0.7b', '0.8a', '0.6b', '0.8b'):
+        for version in ('0.6a', '0.7a', '0.7b', '0.8a', '0.6b', '0.8b', '0.9'):
             with self.subTest(version=version):
                 self.check_preview(version)
 
@@ -804,8 +823,8 @@ class Hotfix(unittest.TestCase):
             self.bind_modules()
 
     def test_release_label(self):
-        self.assertIn("0.8B", self.page.title())
-        self.assertIn("0.8B", self.ev("$('boot').textContent"))
+        self.assertIn("0.9", self.page.title())
+        self.assertIn("0.9", self.ev("$('boot').textContent"))
 
 
     def test_large_enemies_can_attack_near_wall(self):

@@ -224,9 +224,24 @@ export function createSignals(THREE, yard, { mesh, mat, box }) {
     yard.add(g);
     return g;
   });
+  const terminal = new THREE.Group();
+  yard.add(terminal);
+  const steel = mat('#39474b', 0.5);
+  const signal = mat('#ffb949', 0, 0.35, true);
+  box(terminal, 0, 0.68, 0, 0.43, 1.36, 0.42, steel);
+  box(terminal, 0, 1.42, 0, 1.22, 0.81, 0.24, steel);
+  for (const side of [-1, 1]) {
+    box(terminal, 0, 1.42, 0.13 * side, 1, 0.54, 0.04, signal);
+    box(terminal, 0.43 * side, 2, 0, 0.048, 0.61, 0.048, steel);
+  }
   const warning = box(yard, 0, 4, 0, 1, 0.28, 1, mat('#ff723d', 0, 0.35, true), 0, false);
   return (r) => {
     for (let i = 0; i < caches.length; i++) caches[i].visible = !(r.surveyed & (1 << i));
+    terminal.visible = r.mode === 'signal' || (r.mode === 'power' && !r.reserve);
+    if (terminal.visible) {
+      const site = sites[r.mode === 'signal' ? 0 : 1];
+      terminal.position.set(site.x, 0, site.z);
+    }
     warning.visible = !!r.incoming;
     if (!r.incoming) return;
     const { x, z } = r.incoming.gate;

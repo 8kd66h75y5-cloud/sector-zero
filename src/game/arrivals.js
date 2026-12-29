@@ -26,7 +26,17 @@ export function spawnEnemy(r, random = Math.random, point = choose(r, random)) {
   if (!point || !safe(r, point)) return false;
   const boss = r.wave % 5 === 0 && r.spawned === r.quota - 1;
   const q = random(),
-    kind = boss ? 'boss' : r.wave >= 3 && q < 0.25 ? 'heavy' : r.wave >= 2 && q < 0.62 ? 'runner' : 'walker';
+    kind = boss
+      ? r.mode === 'frontier'
+        ? 'station_guardian'
+        : 'boss'
+      : r.mode === 'frontier' && r.spawned === 1
+        ? 'crawler'
+        : r.wave >= 3 && q < 0.25
+          ? 'heavy'
+          : r.wave >= 2 && q < 0.62
+            ? 'runner'
+            : 'walker';
   const hp = variants[kind].hp + Math.floor((r.wave - 1) / 5);
   const { x, z } = point;
   r.enemies.push({

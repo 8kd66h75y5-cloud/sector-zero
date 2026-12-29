@@ -1,3 +1,4 @@
+import { chapter, mission, available } from '../game/campaign.js';
 import { skills, mutations } from '../progression/evolution.js';
 import { createHQ, inHQ } from './progression.js';
 import { profileLevel } from '../profile.js';
@@ -51,7 +52,7 @@ export function createMenu(profile) {
       op && drone
         ? `<br>${op.name} · ${drone.toUpperCase()} · +${row.xp ?? 0} XP · +${row.reward ?? 0} CR${bonus}
           <details><summary>Развитие отряда</summary>
-          <p>${row.mode === 'mission' ? 'Миссия' : row.mode === 'endless' ? 'Выживание' : 'Режим неизвестен'} · завершено волн ${Number.isSafeInteger(row.clearedWave) ? row.clearedWave : '—'}</p>
+          <p>${mission(row.mode)?.name ?? (row.mode === 'mission' ? 'Миссия' : row.mode === 'endless' ? 'Выживание' : 'Режим неизвестен')} · завершено волн ${Number.isSafeInteger(row.clearedWave) ? row.clearedWave : '—'}</p>
           <p>${op.name} · ${historyUnit(row.operator)}</p>
           <p>${drone.toUpperCase()} · ${historyUnit(row.drone)}</p></details>`
         : '';
@@ -80,7 +81,14 @@ export function createMenu(profile) {
     if (page === 'play') {
       h =
         head('ВЫБОР ОПЕРАЦИИ') +
-        '<div class="modegrid"><div class="panel mode" data-no="01"><div class="eyebrow">ОСНОВНАЯ МИССИЯ</div><h3>ПОСЛЕДНИЙ РЕАКТОР</h3><p>Пять волн. Защити станцию, собирай энергию и выбирай улучшения между волнами.</p><button class="primary" data-start="mission">НАЧАТЬ ОПЕРАЦИЮ ↗</button></div><div class="panel mode" data-no="∞"><div class="eyebrow">ВЫЖИВАНИЕ</div><h3>БЕСКОНЕЧНЫЙ СЕКТОР</h3><p>Неограниченные волны, новые аномалии и развитие снаряжения в каждом заходе.</p><button class="primary" data-start="endless">НАЧАТЬ ВЫЖИВАНИЕ ↗</button></div></div>';
+        '<div class="modegrid"><div class="panel mode" data-no="07"><div class="eyebrow">КАМПАНИЯ · ПОСЛЕДНИЙ СИГНАЛ</div>' +
+        chapter
+          .map(
+            (m, i) =>
+              `<button data-start="${m.id}" ${available(profile, m.id) ? '' : 'disabled'}>1.${i + 1} · ${m.name} ${profile.progress.chapter07 > i ? '✓' : ''}</button>`,
+          )
+          .join('') +
+        '</div><div class="panel mode" data-no="01"><div class="eyebrow">ОСНОВНАЯ МИССИЯ</div><h3>ПОСЛЕДНИЙ РЕАКТОР</h3><p>Пять волн. Защити станцию, собирай энергию и выбирай улучшения между волнами.</p><button class="primary" data-start="mission">НАЧАТЬ ОПЕРАЦИЮ ↗</button></div><div class="panel mode" data-no="∞"><div class="eyebrow">ВЫЖИВАНИЕ</div><h3>БЕСКОНЕЧНЫЙ СЕКТОР</h3><p>Неограниченные волны, новые аномалии и развитие снаряжения в каждом заходе.</p><button class="primary" data-start="endless">НАЧАТЬ ВЫЖИВАНИЕ ↗</button></div></div>';
     }
     if (page === 'gear') {
       let items = tab === 'operator' ? operators : modules,

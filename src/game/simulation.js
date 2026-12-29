@@ -1,3 +1,4 @@
+import { advanceStory } from './campaign.js';
 import { sites } from './sector.js';
 import { attract, updateSupport } from './support.js';
 import { clamp, dist } from '../math.js';
@@ -57,9 +58,10 @@ export function step(r, dt, input, random = Math.random) {
     r.result = false;
     return;
   }
+  if (advanceStory(r)) return;
   if (r.spawned >= r.quota && !r.enemies.length) {
     if (r.stats) r.clearedWave = r.wave;
-    if (r.mode === 'mission' && r.wave >= 5) {
+    if ((r.mode === 'mission' || r.mode === 'frontier') && r.wave >= 5) {
       r.phase = 'done';
       r.result = true;
     } else {
