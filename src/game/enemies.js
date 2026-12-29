@@ -16,12 +16,12 @@ export function stepEnemy(r, e, dt) {
   e.slow = Math.max(0, e.slow - dt);
   e.hit = Math.max(0, e.hit - dt);
   if (chase && dPlayer < reach) {
-    r.hp -= dt * (r.damageScale ?? 1) * (e.kind === 'boss' ? 16 : 6);
+    r.hp -= dt * (r.damageScale ?? 1) * (['boss', 'station_guardian'].includes(e.kind) ? 16 : 6);
     r.hurt = 0.15;
     return;
   }
   if (!chase && Math.hypot(e.x, e.z) < 2.1 + v.scale * 0.3) {
-    r.core -= dt * (e.kind === 'boss' ? 11 : e.kind === 'heavy' ? 4 : 2.4);
+    r.core -= dt * (['boss', 'station_guardian'].includes(e.kind) ? 11 : e.kind === 'heavy' ? 4 : 2.4);
     return;
   }
   if (chase) e.target = null;

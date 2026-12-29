@@ -3,6 +3,8 @@ import { variants } from '../game/data.js';
 
 // Only types actually present in Sector 07. The legacy boss is a separate entry.
 const records = {
+  crawler: ['Ползун', 'Техник в охристой каске. Держится низко у земли.'],
+  station_guardian: ['Страж станции', 'Охраняет источник сигнала на пятой волне рубежа.'],
   walker: ['Ходок', 'Движется к реактору. Перехвати на открытой площадке.'],
   runner: ['Бегун', 'Быстро сокращает дистанцию. Следи за флангами.'],
   heavy: ['Громила', 'Медленный, но прочный. Не дай ему добраться до реактора.'],
@@ -45,7 +47,7 @@ export function archive(profile, selected, button) {
       : '<p>Запись закрыта · подобрать ячейку</p>');
   return {
     key: unlocked ? active : null,
-    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}`,
+    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}${profile.progress.chapter07 === 3 ? '<p>Последний сигнал · Реактор передаёт неизвестный сигнал. Источник находится под городом.</p>' : ''}`,
     right: `<div class="kicker">Сектор 07 · ${unlocked ? 'Изучен' : 'Нет данных'}</div>${detail}`,
   };
 }

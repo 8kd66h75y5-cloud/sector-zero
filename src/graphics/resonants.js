@@ -1,5 +1,7 @@
 // Sector 07 personnel. All measurements are local to the existing simulation scale.
 const uniforms = {
+  crawler: ['#bc713c', '#d5853f', '#c49b45'],
+  station_guardian: ['#586971', '#728085', '#465760'],
   walker: ['#78574b', '#a99f88', '#925e42'],
   runner: ['#393d45', '#684b55', '#494856'],
   heavy: ['#62594e', '#3b4448', '#53616a'],
@@ -52,7 +54,9 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
     const { id, cosmeticSeed = 0 } = definition;
     const style = costume(id, cosmeticSeed);
     const runner = id === 'runner',
-      heavy = id === 'heavy',
+      crawler = id === 'crawler',
+      guardian = id === 'station_guardian',
+      heavy = id === 'heavy' || guardian,
       boss = id === 'boss',
       broad = heavy || boss;
     const shirt = mat(style.fabric),
@@ -82,7 +86,11 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
       mesh(head, 'round', 0.069 * side, 0.212, 0.191, 0.043, 0.023, 0.016, light);
     }
     mesh(head, 'round', 0, 0.084, 0.197, 0.06, 0.008, 0.01, seam);
-    if (runner) {
+    if (crawler) {
+      mesh(head, 'round', 0, 0.346, 0, 0.235, 0.142, 0.222, mat('#c49b45'));
+      mesh(head, 'cyl', 0, 0.318, 0.04, 0.247, 0.038, 0.257, amber);
+      for (const s of [-1, 1]) box(body, s * 0.132, 0.31, 0.173, 0.055, 0.44, 0.042, dust);
+    } else if (runner) {
       // Recessed face framed by a hood and a folded neck wrap.
       mesh(head, 'round', 0, 0.23, -0.047, 0.232, 0.26, 0.196, mat('#393d45'));
       for (const side of [-1, 1])
@@ -132,7 +140,7 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
         box(body, side * 0.205, 0.33, 0.237, 0.073, 0.437, 0.056, webbing);
         box(body, side * 0.205, 0.408, 0.27, 0.078, 0.055, 0.014, amber);
       }
-      if (boss) {
+      if (boss || guardian) {
         mesh(body, 'duct', 0, 0.32, 0.294, 0.162, 0.162, 0.082, steel);
         mesh(body, 'facet', 0, 0.32, 0.312, 0.126, 0.164, 0.125, light);
       } else {
@@ -201,7 +209,7 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
       shoulder.rotation.z = side * (broad ? 0.245 : 0.145);
       arms.push({ shoulder, elbow, side });
     }
-    const cadence = runner ? 1.52 : boss ? 1.56 : heavy ? 1.7 : 1.75;
+    const cadence = crawler ? 2.45 : runner ? 1.52 : boss ? 1.56 : heavy ? 1.7 : 1.75;
     function animate({ time, speed, face }) {
       root.rotation.y = face;
       const phase = time * cadence,
@@ -209,21 +217,27 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
       const swing = Math.sin(phase) * gait;
       let reach = 0;
       for (const { thigh, calf, foot, side } of legs) {
-        const hip = side * swing * (runner ? 0.69 : broad ? 0.32 : 0.46);
-        const knee = gait * (0.07 + Math.max(0, side * Math.cos(phase)) * (runner ? 1.14 : 0.66));
+        const hip = crawler
+          ? -0.75 + side * swing * 0.36
+          : side * swing * (runner ? 0.69 : broad ? 0.32 : 0.46);
+        const knee = crawler
+          ? 1.64 + 0.24 * side * swing
+          : gait * (0.07 + Math.max(0, side * Math.cos(phase)) * (runner ? 1.14 : 0.66));
         thigh.rotation.x = hip;
         calf.rotation.x = knee;
         foot.rotation.x = -hip - knee;
         reach = Math.max(reach, 0.4 * (Math.cos(hip) + Math.cos(hip + knee)));
       }
       hips.position.y = 0.11 + reach;
-      body.rotation.x = runner ? 0.29 : broad ? 0.083 : 0.155;
+      body.rotation.x = crawler ? 1.17 : runner ? 0.29 : broad ? 0.083 : 0.155;
       body.rotation.y = swing * (broad ? 0.15 : 0.1);
       head.rotation.x = -body.rotation.x * 0.72;
       head.rotation.z = runner ? 0 : 0.05;
       for (const { shoulder, elbow, side } of arms) {
-        shoulder.rotation.x = (runner ? 0.25 : broad ? -0.18 : -0.52) - side * swing * (runner ? 0.83 : 0.35);
-        elbow.rotation.x = runner ? -1.27 : broad ? -0.48 : -0.36 - side * 0.13;
+        shoulder.rotation.x = crawler
+          ? -1.07 - side * swing * 0.43
+          : (runner ? 0.25 : broad ? -0.18 : -0.52) - side * swing * (runner ? 0.83 : 0.35);
+        elbow.rotation.x = crawler ? -0.32 : runner ? -1.27 : broad ? -0.48 : -0.36 - side * 0.13;
       }
     }
     return { root, animate };

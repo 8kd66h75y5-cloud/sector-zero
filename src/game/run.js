@@ -1,3 +1,4 @@
+import { finishStory } from './campaign.js';
 import { completeProgress } from './support.js';
 import { operators, modules, perks } from './data.js';
 export function makeRun(mode = 'mission', oi = 0, mi = 0) {
@@ -80,6 +81,13 @@ export function recordResult(profile, run, win) {
     xp = run.kills * 5 + Math.floor(run.time / 8) + (win ? 100 : 0);
   const bonus = run.stats ? completeProgress(profile, run, xp) : null;
   if (bonus) reward += bonus.credits;
+  if (win && bonus) {
+    const chapterReward = finishStory(profile, run);
+    if (chapterReward) {
+      bonus.chapterReward = chapterReward;
+      reward += chapterReward;
+    }
+  }
   profile.xp += xp;
   profile.credits += reward;
   profile.games++;

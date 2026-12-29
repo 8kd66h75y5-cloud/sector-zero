@@ -146,6 +146,8 @@ export const modules = [
   },
 ];
 export const variants = {
+  crawler: { hp: 3, speed: 1.95, scale: 0.88, color: '#bc713c', value: 3 },
+  station_guardian: { hp: 26, speed: 0.83, scale: 1.65, color: '#d4a955', value: 22 },
   walker: { hp: 4, speed: 1.65, scale: 1, color: '#82988a', value: 3 },
   runner: { hp: 2, speed: 2.75, scale: 0.82, color: '#b3a078', value: 4 },
   heavy: { hp: 9, speed: 1.05, scale: 1.28, color: '#776f86', value: 8 },

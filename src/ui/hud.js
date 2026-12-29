@@ -1,3 +1,4 @@
+import { objective } from '../game/campaign.js';
 import { $ } from './dom.js';
 import { TAU } from '../math.js';
 import { obstacles, extent, sites, gates } from '../game/sector.js';
@@ -71,6 +72,14 @@ export function updateHUD(run) {
     c.stroke();
     c.lineWidth = 1;
   }
+  const target = objective(r);
+  if (target) {
+    $('phase').textContent =
+      target.name + ' · ' + Math.ceil(Math.hypot(target.x - r.x, target.z - r.z)) + ' м';
+    c.strokeStyle = '#ffae36';
+    c.strokeRect(px(target.x) - 5, pz(target.z) - 5, 10, 10);
+  } else if (r.mode === 'frontier')
+    $('phase').textContent = 'ПОЛЕ ' + '◆'.repeat(r.clearedWave) + '◇'.repeat(5 - r.clearedWave);
   c.strokeStyle = '#63ffcd';
   sites.forEach((site, i) => {
     if (r.surveyed & (1 << i)) return;
