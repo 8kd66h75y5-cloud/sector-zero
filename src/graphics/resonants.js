@@ -1,5 +1,8 @@
 // Sector 07 personnel. All measurements are local to the existing simulation scale.
 const uniforms = {
+  frost: ['#adc9d6', '#87adbf', '#bdd2d5'],
+  pulsar: ['#635b4b', '#696352', '#4b4d48'],
+  orbital_resonance: ['#374959', '#586278', '#395062'],
   crystal: ['#43483f', '#394348', '#393f44'],
   conductor: ['#c9bda5', '#b7ab96', '#c1c8b7'],
   crystal_keeper: ['#6d7846', '#646f42', '#839059'],
@@ -62,7 +65,12 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
     const runner = id === 'runner',
       crawler = id === 'crawler',
       guardian = id === 'station_guardian',
-      heavy = id === 'crystal_keeper' || id === 'heavy' || guardian || id === 'resonator',
+      heavy =
+        id === 'orbital_resonance' ||
+        id === 'crystal_keeper' ||
+        id === 'heavy' ||
+        guardian ||
+        id === 'resonator',
       boss = id === 'boss',
       broad = heavy || boss;
     const shirt = mat(style.fabric),
@@ -144,6 +152,18 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
             0.13,
             n === 1 ? light : amber,
           ).rotation.z = -side * 0.44;
+    }
+    if (id === 'frost') {
+      mesh(body, 'round', 0, 0.52, 0, 0.37, 0.14, 0.29, mat('#e2eff5'));
+      for (const side of [-1, 1])
+        mesh(body, 'shell', side * 0.17, 0.14, 0.16, 0.135, 0.29, 0.098, mat('#adc9d6'));
+    }
+    if (id === 'pulsar' || id === 'orbital_resonance') {
+      const glow = mat(id === 'pulsar' ? '#d9bd78' : '#93ddff', 0, 0.3, true);
+      for (const radius of [0.09, 0.17]) mesh(body, 'duct', 0, 0.32, 0.32, radius, radius, 0.14, glow);
+      if (id === 'orbital_resonance')
+        for (const s of [-1, 1])
+          mesh(head, 'ring', 0, 0.45, 0, 0.4, 0.4, 0.42, glow).rotation.x = 1.57 + s * 0.43;
     }
     if (id === 'phantom') mesh(body, 'shell', 0, -0.26, -0.1, 0.36, 0.78, 0.22, shirt);
     if (id === 'rift')

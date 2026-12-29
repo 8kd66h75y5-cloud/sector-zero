@@ -1,15 +1,10 @@
-import { forest } from './forest.js';
 import { selectMap } from './physics.js';
-import { underground } from './underground.js';
-import { finishStory } from './campaign.js';
+
+import { finishStory, mission } from './campaign.js';
 import { completeProgress } from './support.js';
 import { operators, modules, perks } from './data.js';
 export function makeRun(mode = 'mission', oi = 0, mi = 0) {
-  const sector = forest.some((m) => m.id === mode)
-    ? '19'
-    : underground.some((m) => m.id === mode)
-      ? '12'
-      : '07';
+  const sector = mission(mode)?.sector ?? '07';
   selectMap(sector);
   let op = operators[oi] || operators[0];
   return {

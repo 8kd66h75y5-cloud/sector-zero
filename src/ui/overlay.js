@@ -63,7 +63,7 @@ export function showResult(run, win, { reward, xp, bonus }) {
     win ? 'Эвакуация успешна' : 'Операция завершена',
     `<section class="summary">
       <div class="eyebrow">${mission(run.mode)?.name ?? (run.mode === 'mission' ? 'Последний реактор' : 'Выживание')} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
-      ${bonus?.chapterReward ? `<p>+${bonus.chapterReward} CR учтены · Глава ${run.sector === '19' ? 4 : run.sector === '12' ? 3 : 2} открыта · Новая запись архива</p>` : ''}
+      ${bonus?.chapterReward ? `<p>+${bonus.chapterReward} CR учтены · Глава ${mission(run.mode).number + 2} открыта · Новая запись архива</p>` : ''}
       <div class="metrics">${metric('Волна', run.wave)}${metric('Очищено', run.kills)}${metric('Время', duration)}</div>
       <div class="earnings"><b>+${reward} CR</b><span>+${xp} XP · профиль, оператор и дрон</span></div>
       ${

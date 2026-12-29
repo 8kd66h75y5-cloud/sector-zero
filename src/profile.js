@@ -116,6 +116,12 @@ function valid(p, old = false) {
     (p.progress.chapter19 && p.progress.chapter12 !== 3)
   )
     return false;
+  if (
+    !counter(p.progress.chapter03 ?? 0) ||
+    p.progress.chapter03 > 3 ||
+    (p.progress.chapter03 && p.progress.chapter19 !== 3)
+  )
+    return false;
   const remainder = p.progress.metalRemainder ?? 0;
   if (!counter(remainder) || remainder >= 100) return false;
   if (!counter(p.progress.supportClaims ?? 0) || !counter(p.progress.resources ?? 0)) return false;
@@ -196,23 +202,25 @@ function valid(p, old = false) {
 
 export function readProfile(storage, preview = false) {
   const key =
-    preview === '0919'
-      ? KEY + '-preview-0919'
-      : preview === '0912'
-        ? KEY + '-preview-0912'
-        : preview === '09'
-          ? KEY + '-preview-09'
-          : preview === '08b'
-            ? KEY + '-preview-08b'
-            : preview === '06b'
-              ? KEY + '-preview-06b'
-              : preview === '08a'
-                ? KEY + '-preview-08a'
-                : preview === '07a'
-                  ? KEY + '-preview-07a'
-                  : preview
-                    ? PREVIEW
-                    : KEY;
+    preview === '0903'
+      ? KEY + '-preview-0903'
+      : preview === '0919'
+        ? KEY + '-preview-0919'
+        : preview === '0912'
+          ? KEY + '-preview-0912'
+          : preview === '09'
+            ? KEY + '-preview-09'
+            : preview === '08b'
+              ? KEY + '-preview-08b'
+              : preview === '06b'
+                ? KEY + '-preview-06b'
+                : preview === '08a'
+                  ? KEY + '-preview-08a'
+                  : preview === '07a'
+                    ? KEY + '-preview-07a'
+                    : preview
+                      ? PREVIEW
+                      : KEY;
   let raw = null,
     profile,
     legacy = false,
@@ -224,11 +232,13 @@ export function readProfile(storage, preview = false) {
     raw = store.getItem(key) ?? null;
     const seed =
       preview && raw === null
-        ? ((preview === '0919'
-            ? (store.getItem(KEY + '-preview-0912') ?? store.getItem(KEY + '-preview-09'))
-            : preview === '0912'
-              ? store.getItem(KEY + '-preview-09')
-              : null) ??
+        ? ((preview === '0903'
+            ? ['0919', '0912', '09'].map((id) => store.getItem(KEY + '-preview-' + id)).find((v) => v != null)
+            : preview === '0919'
+              ? (store.getItem(KEY + '-preview-0912') ?? store.getItem(KEY + '-preview-09'))
+              : preview === '0912'
+                ? store.getItem(KEY + '-preview-09')
+                : null) ??
           store.getItem(KEY) ??
           null)
         : raw;

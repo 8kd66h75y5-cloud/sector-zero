@@ -35,29 +35,35 @@ export function spawnEnemy(r, random = Math.random, point = choose(r, random)) {
   const boss = r.wave % 5 === 0 && r.spawned === r.quota - 1;
   const q = random(),
     kind =
-      r.sector === '19'
-        ? r.mode === 'circuit' && !r.spawned
-          ? 'crystal_keeper'
+      r.sector === '03'
+        ? r.mode === 'zero' && !r.spawned
+          ? 'orbital_resonance'
           : r.spawned % 2
-            ? 'conductor'
-            : 'crystal'
-        : r.sector === '12'
-          ? r.mode === 'depth' && r.spawned === 0
-            ? 'resonator'
+            ? 'frost'
+            : 'pulsar'
+        : r.sector === '19'
+          ? r.mode === 'circuit' && !r.spawned
+            ? 'crystal_keeper'
             : r.spawned % 2
-              ? 'rift'
-              : 'phantom'
-          : boss
-            ? r.mode === 'frontier'
-              ? 'station_guardian'
-              : 'boss'
-            : r.mode === 'frontier' && r.spawned === 1
-              ? 'crawler'
-              : r.wave >= 3 && q < 0.25
-                ? 'heavy'
-                : r.wave >= 2 && q < 0.62
-                  ? 'runner'
-                  : 'walker';
+              ? 'conductor'
+              : 'crystal'
+          : r.sector === '12'
+            ? r.mode === 'depth' && r.spawned === 0
+              ? 'resonator'
+              : r.spawned % 2
+                ? 'rift'
+                : 'phantom'
+            : boss
+              ? r.mode === 'frontier'
+                ? 'station_guardian'
+                : 'boss'
+              : r.mode === 'frontier' && r.spawned === 1
+                ? 'crawler'
+                : r.wave >= 3 && q < 0.25
+                  ? 'heavy'
+                  : r.wave >= 2 && q < 0.62
+                    ? 'runner'
+                    : 'walker';
   const hp = variants[kind].hp + Math.floor((r.wave - 1) / 5);
   const { x, z } = point;
   r.enemies.push({
