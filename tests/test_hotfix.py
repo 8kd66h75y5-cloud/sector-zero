@@ -328,6 +328,33 @@ class Hotfix(unittest.TestCase):
             self.page.reload()
             self.bind_modules()
 
+    def test_map_expeditions(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""()=>{app.home();for(const n of ['07','12','19','03','00'])profile.progress['chapter'+n]=0;
+                app.start('expedition-12')}""")
+            self.assertEqual(self.ev('app.status'),'menu')
+            previous='07'
+            for sector in ['12','19','03','00']:
+                self.ev("s=>{app.home();profile.progress['chapter'+s]=3;app.menu.go('play')}",previous)
+                self.page.locator('[data-start="expedition-'+sector+'"]').tap()
+                self.assertEqual(self.ev("""async()=>{
+                    const {routes}=await import('./src/game/expedition.js');
+                    const route=routes[run.sector];tick(100);
+                    for(const [i,p] of [route.terminal,route.sites[0],{x:0,z:5}].entries()){
+                        run.x=p.x;run.z=p.z;tick(200+i*100);
+                    }
+                    return [app.status,profile.history[0].sector,run.surveyed];
+                }"""),['result',sector,1])
+                self.assertIn('Экспедиция '+sector,self.page.locator('#overlay').text_content())
+                self.page.locator('[data-action=retry]').tap()
+                self.assertEqual(self.ev('[run.sector,run.surveyed,run.stage]'),[sector,0,0])
+                previous=sector
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_expedition(self):
         old=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:
@@ -1067,24 +1094,30 @@ class Hotfix(unittest.TestCase):
         self.assertAlmostEqual(self.ev("run.time"), before + 1/60)
 
     def test_gear_preview_and_profile_persistence(self):
-        self.ev("""() => {
-            app.home();
-            document.querySelector('[data-page=gear]').click();
-            document.querySelector('[data-select="3"]').click();tick(100);
-            document.querySelector('[data-equip]').click();
-            document.querySelector('[data-tab=module]').click();
-            document.querySelector('[data-select="2"]').click();tick(120);
-            document.querySelector('[data-equip]').click();
-            app.menu.go('play');
-            document.querySelector('[data-start=mission]').click();tick(150);
-        }""")
-        self.assertEqual(self.ev("[run.op.id,run.mod.id,run.maxenergy]"),["nomad","frost",125])
-        self.assertEqual(self.ev("""async () => {
-            const {readProfile}=await import('./src/profile.js');
-            const loaded=readProfile();
-            return [loaded.operator,loaded.module];
-        }"""),[3,2])
-        self.ev("() => {profile.operator=profile.module=0;profile.operatorId='vanguard';profile.moduleId='ion'}")
+        # Later map tests reload the app. Restore persisted equipment as well as the live profile.
+        old = self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""() => {
+                app.home();
+                document.querySelector('[data-page=gear]').click();
+                document.querySelector('[data-select="3"]').click();tick(100);
+                document.querySelector('[data-equip]').click();
+                document.querySelector('[data-tab=module]').click();
+                document.querySelector('[data-select="2"]').click();tick(120);
+                document.querySelector('[data-equip]').click();
+                app.menu.go('play');
+                document.querySelector('[data-start=mission]').click();tick(150);
+            }""")
+            self.assertEqual(self.ev("[run.op.id,run.mod.id,run.maxenergy]"),["nomad","frost",125])
+            self.assertEqual(self.ev("""async () => {
+                const {readProfile}=await import('./src/profile.js');
+                const loaded=readProfile();
+                return [loaded.operator,loaded.module];
+            }"""),[3,2])
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
 
     def test_click_settings_profile_and_close(self):
         self.ev("""() => {

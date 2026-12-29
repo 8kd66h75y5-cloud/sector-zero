@@ -271,7 +271,7 @@ export function makeEngine(
         look: r.operatorLook,
         effects,
       });
-      if (!below && !outside && !high && !central) signals(r);
+      signals(r);
       const sideX = Math.cos(r.face) * 1.28,
         sideZ = -Math.sin(r.face) * 1.28;
       const clearance = travelFraction(r, { x: r.x + sideX, z: r.z + sideZ }, 0.5);

@@ -1,3 +1,4 @@
+import { routes as expeditionRoutes } from '../game/expedition.js';
 import { obstacles } from '../game/physics.js';
 import { terminals, sequence, lab } from '../game/underground.js';
 import { objective } from '../game/campaign.js';
@@ -102,6 +103,22 @@ export function updateHUD(run) {
     $('phase').textContent = 'Свободное исследование';
     $('wave').textContent = 'Сектор ' + r.sector;
     $('goal').textContent = 'Без волн и наград';
+  } else if (r.mode === 'expedition') {
+    const points = expeditionRoutes[r.sector].sites;
+    let count = 0;
+    points.forEach((site, i) => {
+      if (r.surveyed & (1 << i)) count++;
+      else c.strokeRect(px(site.x) - 2, pz(site.z) - 2, 4, 4);
+    });
+    $('wave').textContent = 'Тайники · ' + count + '/' + points.length;
+    $('goal').textContent =
+      (r.stage ? '✓' : '○') +
+      ' Связь · ' +
+      (r.surveyed ? '✓' : '○') +
+      ' Груз · ' +
+      (r.result ? '✓' : '○') +
+      ' Штаб';
+    $('salvage').textContent = 'Сектор ' + r.sector;
   } else if (r.sector === '00') {
     if (!target) $('phase').textContent = 'Останови Ядро ZERO';
     $('wave').textContent = 'Узел · ' + r.stage + '/3';
@@ -161,17 +178,6 @@ export function updateHUD(run) {
       if (r.surveyed & (1 << i)) return;
       c.strokeRect(px(site.x) - 2, pz(site.z) - 2, 4, 4);
     });
-  if (r.mode === 'expedition') {
-    $('wave').textContent = 'Тайники · ' + sites.filter((_, i) => r.surveyed & (1 << i)).length + '/4';
-    $('goal').textContent =
-      (r.stage ? '✓' : '○') +
-      ' Связь · ' +
-      (r.surveyed ? '✓' : '○') +
-      ' Груз · ' +
-      (r.result ? '✓' : '○') +
-      ' Штаб';
-    $('salvage').textContent = 'Сектор 07';
-  }
   c.fillStyle = '#e7c47d';
   c.beginPath();
   c.arc(50, 50, 5, 0, TAU);

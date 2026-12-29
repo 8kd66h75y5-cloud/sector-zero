@@ -134,7 +134,7 @@ export function createWorld(THREE, renderer, primitives) {
   for (const x of [-5.7, 5.7]) B(x, 0.08, 0, 0.32, 0.16, extent * 2, '#9b9f91');
   for (const z of [-4.25, 4.25]) B(0, 0.08, z, extent * 2, 0.16, 0.32, '#9b9f91');
   const details = industrialYard(THREE, yard, { B, batch, building, random, flush });
-  const signals = createSignals(THREE, yard, primitives);
+  const signals = createSignals(THREE, dynamic, primitives);
   const reactor = new THREE.Group();
   yard.add(reactor);
   mesh(reactor, 'cyl', 0, 0.16, 0, 2.15, 0.32, 2.15, mat('#495b65', 0.4));
