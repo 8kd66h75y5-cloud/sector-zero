@@ -78,9 +78,11 @@ export function woodland(THREE, scene, { mesh, mat, geos }) {
       box('#c89441', a, 2, side * 42, 4, 4, 0.25);
     }
   }
+  const canopy = [];
   for (const { kind, color, items } of batches.values()) {
     const b = new THREE.InstancedMesh(geos[kind], mat(color), items.length);
     items.forEach((m, i) => b.setMatrixAt(i, m));
+    if (kind === 'cone') canopy.push(b);
     b.receiveShadow = true;
     group.add(b);
   }
@@ -104,9 +106,12 @@ export function woodland(THREE, scene, { mesh, mat, geos }) {
       return { p, g, icon };
     });
   const rings = Array.from({ length: crowdLimit }, () => mesh(group, 'ring', 0, 0, 0, 1, 1, 1, gold));
-  return (r) => {
+  return (r, animate) => {
     group.visible = r?.sector === '19';
     if (!group.visible) return;
+    canopy.forEach((batch, i) => {
+      batch.position.x = animate ? Math.sin(r.time * 1.35 + i * 0.21) * (i < 3 ? 0.055 : 0.023) : 0;
+    });
     const target = r.free || r.mode === 'expedition' ? null : target19(r),
       route = routes[r.mode] ?? [];
     bands.forEach((b, i) => (b.material = i < r.stage ? green : gold));
