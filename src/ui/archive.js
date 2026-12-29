@@ -1,10 +1,22 @@
+import { researchNotes } from '../game/forest.js';
 import { notes as recordings } from '../game/underground.js';
-const sector = (id) => (['rift', 'phantom', 'resonator'].includes(id) ? '12' : '07');
+const sector = (id) =>
+  ['crystal', 'conductor', 'crystal_keeper'].includes(id)
+    ? '19'
+    : ['rift', 'phantom', 'resonator'].includes(id)
+      ? '12'
+      : '07';
 import { archiveCount } from '../progression/rewards.js';
 import { variants } from '../game/data.js';
 
-// Only types actually present in Sector 07. The legacy boss is a separate entry.
+// The legacy boss remains a separate entry.
 const records = {
+  crystal: ['Кристалл', 'Четыре секунды из десяти поле вдвое снижает урон.'],
+  conductor: [
+    'Проводник',
+    'Зелёное кольцо защищает других резонантов в радиусе 5 м. Снижение урона на 25% не суммируется.',
+  ],
+  crystal_keeper: ['Кристаллический хранитель', 'Защищает три контура лесной станции.'],
   phantom: ['Фантом', 'Периодически становится полупрозрачным. Следи за глазами.'],
   rift: ['Разлом', 'Внутри круга импульс расходует на 25% больше энергии в течение трёх секунд.'],
   resonator: ['Резонатор', 'Хранитель подземного узла. Сопоставь частоты на терминалах.'],
@@ -52,7 +64,13 @@ export function archive(profile, selected, button) {
       : '<p>Запись закрыта · подобрать ячейку</p>');
   return {
     key: unlocked ? active : null,
-    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}${profile.progress.chapter12 ? recordings.map((t) => '<p>' + t + '</p>').join('') : ''}${profile.progress.chapter12 === 3 ? '<p>Аномалия реагирует на сигналы. В архиве обнаружены записи об операторах.</p>' : ''}${profile.progress.chapter07 === 3 ? '<p>Последний сигнал · Реактор передаёт неизвестный сигнал. Источник находится под городом.</p>' : ''}`,
+    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}${researchNotes(
+      profile.progress.chapter19,
+    )
+      .map((note) => '<p>' + note + '</p>')
+      .join(
+        '',
+      )}${profile.progress.chapter12 ? recordings.map((t) => '<p>' + t + '</p>').join('') : ''}${profile.progress.chapter12 === 3 ? '<p>Аномалия реагирует на сигналы. В архиве обнаружены записи об операторах.</p>' : ''}${profile.progress.chapter07 === 3 ? '<p>Последний сигнал · Реактор передаёт неизвестный сигнал. Источник находится под городом.</p>' : ''}`,
     right: `<div class="kicker">Сектор ${sector(active)} · ${unlocked ? 'Изучен' : 'Нет данных'}</div>${detail}`,
   };
 }

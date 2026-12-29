@@ -48,7 +48,11 @@ export function updateHUD(run) {
   $('energybar').style.width = (100 * r.energy) / r.maxenergy + '%';
   $('flash').style.opacity = r.hurt > 0 ? 0.8 : 0;
   const hint =
-    r.sector === '12' ? 'Квадрат — цель · Круг — поле Разлома' : 'Бирюзовый — тайник · Оранжевый — угроза';
+    r.sector === '19'
+      ? 'Квадрат — цель · Кольцо — защита'
+      : r.sector === '12'
+        ? 'Квадрат — цель · Круг — поле Разлома'
+        : 'Бирюзовый — тайник · Оранжевый — угроза';
   if ($('hint').textContent !== hint) $('hint').textContent = hint;
   $('hint').classList.toggle('hidden', r.time > 9);
   let c = $('minimap').getContext('2d');
@@ -108,6 +112,19 @@ export function updateHUD(run) {
       c.arc(px(f.x), pz(f.z), 3 * scale, 0, TAU);
       c.stroke();
     }
+  } else if (r.sector === '19') {
+    if (!target) $('phase').textContent = 'Останови Хранителя';
+    $('wave').textContent = r.mode === 'circuit' ? 'Контуры ' + r.stage + '/3' : 'Сектор 19';
+    let time = 0;
+    for (const e of r.enemies)
+      if (e.fieldTime > 0) {
+        time = Math.max(time, e.fieldTime);
+        c.strokeStyle = e.kind === 'crystal' ? '#ffcd61' : '#bc9165';
+        c.beginPath();
+        c.arc(px(e.x), pz(e.z), e.kind === 'crystal' ? 3 : 5 * scale, 0, TAU);
+        c.stroke();
+      }
+    if (time) $('goal').textContent = 'Защита · ' + Math.ceil(time) + ' с';
   } else
     sites.forEach((site, i) => {
       if (r.surveyed & (1 << i)) return;
