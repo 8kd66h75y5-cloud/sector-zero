@@ -225,6 +225,9 @@ function baseStats(kind, u) {
   }
   return {
     hp: u.hp,
+    support: 1,
+    gather: 1,
+    repair: 1,
     speed: u.speed,
     defense: 0,
     vision: 100,
