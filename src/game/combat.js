@@ -42,7 +42,7 @@ export function usePulse(r) {
 }
 function damageEnemy(r, e, power) {
   if (e.hp <= 0) return;
-  const multiplier = e.kind === 'crystal' && e.fieldTime > 0 ? 0.5 : e.guarded ? 0.75 : 1;
+  const multiplier = e.barrier ? 0.6 : e.kind === 'crystal' && e.fieldTime > 0 ? 0.5 : e.guarded ? 0.75 : 1;
   e.hp -= power * multiplier;
   e.hit = 0.16;
   if (r.mod.id === 'frost') e.slow = 1.5;

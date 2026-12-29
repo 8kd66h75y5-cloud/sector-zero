@@ -107,8 +107,8 @@ export function woodland(THREE, scene, { mesh, mat, geos }) {
   return (r) => {
     group.visible = r?.sector === '19';
     if (!group.visible) return;
-    const target = target19(r),
-      route = routes[r.mode];
+    const target = r.free ? null : target19(r),
+      route = routes[r.mode] ?? [];
     bands.forEach((b, i) => (b.material = i < r.stage ? green : gold));
     for (const { p, g, icon } of markers) {
       const i = route.indexOf(p);

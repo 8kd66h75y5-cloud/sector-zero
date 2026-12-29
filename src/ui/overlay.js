@@ -1,3 +1,4 @@
+import { endings } from '../game/nexus.js';
 import { mission } from '../game/campaign.js';
 import { $ } from './dom.js';
 import { perks } from '../game/data.js';
@@ -60,10 +61,12 @@ export function showResult(run, win, { reward, xp, bonus }) {
   const materials = bonus?.collected;
   const metric = (label, value) => `<div><small>${label}</small><b>${value}</b></div>`;
   dialog(
-    win ? 'Эвакуация успешна' : 'Операция завершена',
+    run.ending ? endings[run.ending].name : win ? 'Эвакуация успешна' : 'Операция завершена',
     `<section class="summary">
       <div class="eyebrow">${mission(run.mode)?.name ?? (run.mode === 'mission' ? 'Последний реактор' : 'Выживание')} · ${run.op.name} / ${run.droneLook?.id.toUpperCase() ?? '—'}</div>
-      ${bonus?.chapterReward ? `<p>+${bonus.chapterReward} CR учтены · Глава ${mission(run.mode).number + 2} открыта · Новая запись архива</p>` : ''}
+      ${run.ending ? `<p>${endings[run.ending].text} Свободное исследование открыто.</p>` : ''}
+      ${run.mode === 'symbiosis' && win ? '<p>Испытание пройдено · CHIMERA доступна в ангаре.</p>' : ''}
+      ${bonus?.chapterReward ? `<p>+${bonus.chapterReward} CR учтены · ${run.ending ? 'Сюжет завершён' : 'Глава ' + (mission(run.mode).number + 2) + ' открыта'} · Новая запись архива</p>` : ''}
       <div class="metrics">${metric('Волна', run.wave)}${metric('Очищено', run.kills)}${metric('Время', duration)}</div>
       <div class="earnings"><b>+${reward} CR</b><span>+${xp} XP · профиль, оператор и дрон</span></div>
       ${

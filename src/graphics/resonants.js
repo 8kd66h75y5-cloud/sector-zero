@@ -1,5 +1,8 @@
 // Sector 07 personnel. All measurements are local to the existing simulation scale.
 const uniforms = {
+  mirage: ['#748ba4', '#607f98', '#94a7b3'],
+  zero: ['#40365a', '#372e4b', '#453b59'],
+  zero_core: ['#322444', '#513458', '#392c46'],
   frost: ['#adc9d6', '#87adbf', '#bdd2d5'],
   pulsar: ['#635b4b', '#696352', '#4b4d48'],
   orbital_resonance: ['#374959', '#586278', '#395062'],
@@ -79,6 +82,38 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
     const jacket = mat(runner ? '#684b55' : '#3b4448');
     const root = new THREE.Group();
     root.userData.cosmeticSeed = cosmeticSeed;
+    const violet = mat('#a381ff', 0, 0.4, true);
+    if (id === 'zero_core') {
+      const orbit = joint(root, 0, 1.1, 0);
+      mesh(orbit, 'round', 0, 0, 0, 0.48, 0.56, 0.48, light);
+      const shell = joint(orbit, 0, 0, 0);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        const piece = mesh(
+          shell,
+          'round',
+          Math.sin(a) * 0.69,
+          0,
+          Math.cos(a) * 0.69,
+          0.23,
+          0.54,
+          0.24,
+          i % 2 ? steel : violet,
+        );
+        piece.rotation.z = Math.sin(a) * 0.4;
+      }
+      for (const s of [-1, 1])
+        mesh(orbit, 'duct', 0, s * 0.58, 0, 0.59, 0.59, 0.36, violet).rotation.x = Math.PI / 2;
+      return {
+        root,
+        animate({ time, face }) {
+          root.rotation.y = face;
+          orbit.position.y = 1.1 + 0.08 * Math.sin(time);
+          shell.rotation.y = time * 0.48;
+          shell.rotation.z = 0.24 * Math.sin(time * 0.6);
+        },
+      };
+    }
     const hips = joint(root, 0, 0.91, 0),
       body = joint(hips, 0, 0.04, 0);
     const width = boss ? 0.41 : heavy ? 0.39 : runner ? 0.25 : 0.29;
@@ -165,6 +200,12 @@ export function resonantFactory(THREE, { mat, mesh, box, geos }) {
         for (const s of [-1, 1])
           mesh(head, 'ring', 0, 0.45, 0, 0.4, 0.4, 0.42, glow).rotation.x = 1.57 + s * 0.43;
     }
+    if (id === 'mirage')
+      for (const z of [-0.04, 0.04])
+        mesh(body, 'ring', 0, 0.32, 0.25 + z, 0.22, 0.21, 0.23, mat('#9abfff', 0, 0.3, true));
+    if (id === 'zero')
+      for (const side of [-1, 1])
+        mesh(body, 'facet', 0.16 * side, 0.32, 0.18, 0.1, 0.31, 0.11, side === 1 ? violet : light);
     if (id === 'phantom') mesh(body, 'shell', 0, -0.26, -0.1, 0.36, 0.78, 0.22, shirt);
     if (id === 'rift')
       for (const s of [-1, 1])

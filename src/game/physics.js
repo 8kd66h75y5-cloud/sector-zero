@@ -1,3 +1,4 @@
+import { pylons } from './nexus.js';
 import { buildings } from './observatory.js';
 import { structures } from './forest.js';
 import { walls } from './underground.js';
@@ -9,7 +10,16 @@ const size = 7,
 const index = (v) => Math.min(count - 1, Math.floor((v + extent) / size));
 let buckets;
 export function selectMap(sector) {
-  const next = sector === '03' ? buildings : sector === '19' ? structures : sector === '12' ? walls : surface;
+  const next =
+    sector === '00'
+      ? pylons
+      : sector === '03'
+        ? buildings
+        : sector === '19'
+          ? structures
+          : sector === '12'
+            ? walls
+            : surface;
   if (buckets && obstacles === next) return;
   obstacles = next;
   buckets = Array.from({ length: count * count }, () => []);

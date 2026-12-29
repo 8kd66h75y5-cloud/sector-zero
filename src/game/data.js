@@ -146,6 +146,9 @@ export const modules = [
   },
 ];
 export const variants = {
+  mirage: { hp: 5, speed: 1.75, scale: 1, color: '#889dba', value: 5 },
+  zero: { hp: 9, speed: 1.35, scale: 1.15, color: '#8875b7', value: 9 },
+  zero_core: { hp: 34, speed: 1, scale: 1.55, color: '#ffbf52', value: 30 },
   pulsar: { hp: 5, speed: 1.75, scale: 1, color: '#d9bd78', value: 5 },
   frost: { hp: 7, speed: 1.4, scale: 1.12, color: '#adc9d6', value: 6 },
   orbital_resonance: { hp: 30, speed: 1, scale: 1.52, color: '#abdfff', value: 25 },
