@@ -77,6 +77,56 @@ class Hotfix(unittest.TestCase):
         self.errors.clear()
         self.assertEqual(errors, [])
 
+    def test_combat_signals(self):
+        self.addCleanup(self.bind_modules)
+        self.addCleanup(self.page.reload)
+        result=self.ev("""async()=>{
+          const {updateSupport,prepareRun}=await import('./src/game/support.js');
+          const {effect}=await import('./src/game/combat.js');
+          const renderer=engine.renderer, draw=renderer.render;
+          const ids=new Set(), counts={};
+          let row;
+          profile.quality='auto';profile.effects=true;profile.reducedEffects=false;engine.quality();
+          renderer.render=scene=>{
+            row=['ring','facet','box'].map(shape=>{
+              const m=scene.getObjectByName('signals-'+shape);
+              ids.add(m.id);
+              if(m.visible!==(m.count>0)||!m.instanceMatrix.array.every(Number.isFinite))throw Error(shape);
+              return m.count;
+            });
+          };
+          try{
+            for(const op of operators){
+              const r=makeRun('mission',operators.indexOf(op));
+              prepareRun(r,profile);
+              r.cells.push({x:1,y:.3,z:5,id:100});
+              r.hp-=5;r.energy-=5;
+              updateSupport(r,.016,true);
+              r.fx=[];r.droneTime=0;
+              engine.render(r,0,.016);counts[op.id]=row;
+            }
+            run.cells=[{x:1,y:.3,z:5,id:101}];run.scan=4;run.droneTime=2;
+            for(const id of ['scout','bastion','medic','harvester']){
+              run.droneLook={...run.droneLook,id};
+              engine.render(run,0,.016);counts[id]=row;
+            }
+            run.droneTime=0;
+            for(let i=0;i<32;i++)effect(run,0,4,.5,'#ffb788');
+            engine.render(run,0,.016);counts.full=row;
+            profile.reducedEffects=true;engine.render(run,0,.016);counts.reduced=row;
+            run.fx=[];engine.render(run,0,.016);counts.clear=row;
+            counts.ids=ids.size;
+            return counts;
+          }finally{renderer.render=draw}
+        }""")
+        self.assertEqual(result.pop('ids'),3)
+        self.assertEqual(result.pop('full'),[32,128,0])
+        self.assertEqual(result.pop('reduced'),[32,0,0])
+        self.assertEqual(result.pop('clear'),[0,0,0])
+        self.assertEqual(len(result),13)
+        for key,row in result.items():
+            self.assertGreater(sum(row),0,key)
+
     def test_sector_lighting_and_particle_reuse(self):
         self.addCleanup(self.bind_modules)
         self.addCleanup(self.page.reload)
