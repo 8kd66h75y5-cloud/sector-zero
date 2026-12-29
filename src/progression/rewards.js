@@ -73,6 +73,8 @@ export function onOperation(p, r, bonus, now = new Date()) {
     weekly.completed = Math.min(3, weekly.completed + 1);
   }
   daily.repaired ||= r.repaired === true;
+  p.progress.resources =
+    (p.progress.resources ?? 0) + Object.values(bonus.collected).reduce((a, b) => a + b, 0);
   daily.materials = Math.min(20, daily.materials + Object.values(bonus.collected).reduce((a, b) => a + b, 0));
   state.best = Math.max(state.best, r.clearedWave);
   state.reactor ||= r.time > 0;
@@ -107,6 +109,7 @@ function offers(p, now) {
       reward: cr + ' CR' + (metal ? ' + ' + metal + ' металлолома' : '') + (xp ? ' + ' + xp + ' XP' : ''),
       grant() {
         q.claimed.push(id);
+        if (id === 'repair') p.progress.supportClaims = (p.progress.supportClaims ?? 0) + 1;
         p.credits += cr;
         p.materials.scrap += metal;
         p.xp += xp;
@@ -118,6 +121,27 @@ function offers(p, now) {
   quest('daily', 'materials', 'Собрать материалы', daily.materials, 20, 30, 5);
   quest('daily', 'repair', 'Отремонтировать реактор', Number(daily.repaired), 1, 40);
   quest('weekly', 'operations', 'Завершить операции', weekly.completed, 3, 250, 0, 50);
+  for (const [id, name, count, target, owned] of [
+    ['phoenix', 'Уровень профиля', 1 + Math.floor(p.xp / 100), 12, p.unlocked],
+    ['sentinel', 'Завершить операции', p.games, 3, p.unlocked],
+    ['medic', 'Получить награду за ремонт', p.progress.supportClaims ?? 0, 3, p.droneIds],
+    ['harvester', 'Собрать материалы', p.progress.resources ?? 0, 100, p.droneIds],
+  ]) {
+    const claimed = owned.includes(id);
+    rows.push({
+      group: 'permanent',
+      token: 'unlock-' + id,
+      name,
+      value: Math.min(count, target),
+      target,
+      claimed,
+      ready: !claimed && count >= target,
+      reward: id.toUpperCase(),
+      grant() {
+        owned.push(id);
+      },
+    });
+  }
   for (const [id, target] of [
     ['atlas', 10],
     ['echo', 6],

@@ -55,6 +55,9 @@ const names = {
   search: 'Поиск',
   repair: 'Ремонт',
   support: 'Поддержка',
+  shield: 'Барьер',
+  slow: 'Криополе',
+  stability: 'Стабильность',
   gather: 'Сбор',
   classEffect: 'Способность класса',
   hp: 'Прочность',
@@ -284,7 +287,7 @@ export function createHQ(p, resetOrbit) {
       ${page === 'mutations' ? options.map((x) => button('mutation', x.id, x.name, id === x.id)).join('') : button('kind', 'operator', 'Оператор', kind === 'operator') + button('kind', 'drone', 'Дрон', kind === 'drone')}
       ${page === 'mutations' ? '' : `<select id="hqUnit" aria-label="Выбор персонажа">${join(options, (x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${x.name}${owns(p, kind, x.id) ? '' : ' · закрыто'}</option>`)}</select>`}
       <span>Ур. ${level(unit.xp)} · ${unit.xp} XP</span>
-      ${locked ? button('section', kind === 'operator' ? 'tasks' : 'rewards', 'Как открыть') : button('activate', id, active ? 'В отряде' : 'В отряд', false, active)}
+      ${locked ? button('section', id === 'bastion' ? 'rewards' : 'tasks', 'Как открыть') : button('activate', id, active ? 'В отряде' : 'В отряд', false, active)}
     </div>`;
     if (page === 'skills') return toolbar + skillTree(unit, kind, skill, button, locked);
     if (page === 'mutations') {
@@ -316,7 +319,7 @@ export function createHQ(p, resetOrbit) {
       : [];
     target.innerHTML =
       `<header class="hqNav"><button data-page="home">‹ Меню</button>
-      <nav class="rail">${join(Object.entries(sections), ([key, text]) => button('section', key, text, page === key))}</nav><span class="crew">${p.operatorId.toUpperCase()} · ${p.droneId.toUpperCase()}</span></header>` +
+      <nav class="rail">${join(Object.entries(sections), ([key, text]) => button('section', key, text, page === key))}</nav><span class="crew">${roster.operator[p.operator].name} · ${p.droneId.toUpperCase()}</span></header>` +
       body();
     if (look) look.turntable = target.querySelector('.turntable');
     if (preserve)

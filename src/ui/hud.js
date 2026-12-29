@@ -23,7 +23,10 @@ export function updateHUD(run) {
   if (r.droneLook) {
     const support =
       r.droneTime > 0
-        ? (r.scan ? 'ПОИСК' : 'БАРЬЕР') + ' ' + Math.ceil(r.droneTime) + ' с'
+        ? { scout: 'ПОИСК', bastion: 'БАРЬЕР', medic: 'РЕМОНТ', harvester: 'СБОР' }[r.droneLook.id] +
+          ' ' +
+          Math.ceil(r.droneTime) +
+          ' с'
         : 'через ' + Math.ceil(r.droneWait) + ' с';
     const label = r.droneLook.id.toUpperCase() + ' · ' + support + ' · ' + Math.floor(r.battery) + ' Э';
     if ($('support').textContent !== label) $('support').textContent = label;

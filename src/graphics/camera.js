@@ -52,7 +52,7 @@ export function createCamera(THREE) {
     if (!camReady) {
       camera.position.copy(desired);
       camReady = true;
-    } else camera.position.lerp(desired, 1 - Math.exp(-Math.max(0.001, dt) * 10));
+    } else camera.position.lerp(desired, 1 - Math.exp(-Math.max(0.001, dt) * 15));
     // Clamp after smoothing. Retract immediately and ease back out when the view clears.
     const fraction = travelFraction(r, camera.position, 0.29); // Roofs overhang walls by .225.
     camera.position.x = r.x + (camera.position.x - r.x) * fraction;

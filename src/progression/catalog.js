@@ -2,6 +2,7 @@ import { level, calculate, talentEffects } from './talents.js';
 import { technologies, recipes } from './technology.js';
 import { operators } from '../game/data.js';
 
+import { equipment } from './equipment.js';
 export { level };
 export const drones = [
   {
@@ -24,15 +25,54 @@ export const drones = [
     vision: 85,
     cargo: 100,
   },
+  {
+    id: 'medic',
+    name: 'MEDIC',
+    desc: 'Лечит оператора и чинит реактор. Получи награду за ремонт трижды.',
+    defense: 100,
+    speed: 95,
+    autonomy: 125,
+    vision: 95,
+    cargo: 85,
+  },
+  {
+    id: 'harvester',
+    name: 'HARVESTER',
+    desc: 'Притягивает ресурсы. Собери 100 материалов.',
+    defense: 115,
+    speed: 90,
+    autonomy: 120,
+    vision: 105,
+    cargo: 140,
+  },
 ];
 export const roster = { operator: operators, drone: drones };
 export const slots = {
-  operator: { helmet: 'Шлем', pack: 'Рюкзак', suit: 'Костюм' },
-  drone: { frame: 'Корпус', rotor: 'Роторы', battery: 'Батарея', sensor: 'Сенсор', core: 'Ядро' },
+  operator: {
+    helmet: 'Шлем',
+    pack: 'Рюкзак',
+    suit: 'Костюм',
+    shoulders: 'Наплечники',
+    gloves: 'Перчатки',
+    boots: 'Ботинки',
+    emblem: 'Эмблема',
+    paint: 'Расцветка',
+  },
+  drone: {
+    frame: 'Корпус',
+    rotor: 'Роторы',
+    battery: 'Батарея',
+    sensor: 'Сенсор',
+    core: 'Ядро',
+    module: 'Модуль',
+    stabilizer: 'Стабилизатор',
+    panels: 'Панели',
+  },
 };
 export const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный', 'Мифический'];
 // Each ID also selects the corresponding visual attachment. null price = craft or milestone.
 export const parts = {
+  ...equipment,
   'cell-a2': {
     slot: 'battery',
     name: 'Cell A2',
@@ -178,10 +218,16 @@ function baseStats(kind, u) {
       support: 1,
       gather: 1,
       classEffect: 1,
+      shield: 1,
+      slow: 1,
+      stability: 1,
     };
   }
   return {
     hp: u.hp,
+    support: 1,
+    gather: 1,
+    repair: 1,
     speed: u.speed,
     defense: 0,
     vision: 100,
@@ -234,9 +280,13 @@ export function build(p, kind, id, unit = p.units[kind][id]) {
   for (const t of technologies) if (t[kind] && p.technologies.includes(t.id)) effects.push(t[kind]);
   effects.push(...talentEffects(unit, kind, id));
   if (kind === 'drone') {
-    for (const { percent } of talentEffects(p.units.operator[p.operatorId], 'operator', p.operatorId)) {
+    const op = p.units.operator[p.operatorId];
+    for (const { percent = {} } of [
+      ...talentEffects(op, 'operator', p.operatorId),
+      ...Object.values(op.loadout).map((k) => parts[k]),
+    ]) {
       const link = {};
-      for (const key of ['radius', 'search', 'repair', 'droneCost', 'support'])
+      for (const key of ['radius', 'search', 'repair', 'droneCost', 'support', 'gather'])
         if (percent[key]) link[key] = percent[key];
       effects.push({ percent: link });
     }
