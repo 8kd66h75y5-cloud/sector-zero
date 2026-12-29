@@ -199,3 +199,20 @@
 }
 .actions #ability.ready { border-color:#e2b66a; color:#e2b66a }
 .history summary { min-height:44px; padding:12px 0; cursor:pointer; color:var(--accent) }
+.preferences .volume {
+  display: grid;
+  grid-template-columns: 7em minmax(64px, 1fr) 4ch;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #d3dedf;
+  font-size: 13px;
+}
+.volume input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  height: 40px;
+  touch-action: pan-y;
+}
+.volume output { text-align: right; font-variant-numeric: tabular-nums }

@@ -30,7 +30,7 @@ export function createSession() {
   );
   if (readOnly(profile)) $('saveWarning').classList.remove('hidden');
   const menu = createMenu(profile);
-  const beep = createAudio(profile);
+  const audio = createAudio(profile);
   const clock = createClock();
   let run = null,
     status = 'menu',
@@ -59,6 +59,7 @@ export function createSession() {
   // Reset wall time and transient input at every boundary, including the upgrade screen.
   function transition(next) {
     status = next;
+    audio.scene(next, run);
     controls.reset();
     clock.reset();
     last = null;
@@ -87,7 +88,7 @@ export function createSession() {
         ? expeditionRoutes[run.sector].terminal.name + ' · квадрат на карте'
         : (mission(mode)?.goal ?? 'СТАНЦИЯ АКТИВНА'),
     );
-    beep(540, 0.2);
+    audio.play('twoTone1', 0.39, 0.92, 0, true);
   }
   function pause() {
     if (status !== 'game') return;
@@ -132,7 +133,7 @@ export function createSession() {
     const rewards = recordResult(profile, run, win);
     persist();
     showResult(run, win, rewards);
-    beep(win ? 680 : 200, 0.35);
+    audio.play(win ? 'twoTone1' : 'lowDown', 0.52, win ? 1.18 : 0.9, 0, true);
   }
   function upgrades() {
     transition('upgrade');
@@ -166,7 +167,7 @@ export function createSession() {
       menu.renderMenu();
     } else if (d.page) {
       menu.go(d.page);
-      beep();
+      audio.play('click1', 0.36, 1, 0, true);
     } else if (d.start) start(d.start);
     else if (d.tab) menu.selectTab(d.tab);
     else if (d.select !== undefined) menu.select(Number(d.select));
@@ -182,6 +183,7 @@ export function createSession() {
       menu.renderMenu();
     } else if (d.sound) {
       profile.sound = !profile.sound;
+      audio.sync();
       persist();
       menu.renderMenu();
     } else if (d.perk && run && applyPerk(run, d.perk)) {
@@ -189,6 +191,7 @@ export function createSession() {
       closeDialog();
       updateHUD(run);
       toast('ВОЛНА ' + run.wave);
+      audio.play('highUp', 0.36, 0.9, 0, true);
     } else if (d.action === 'resume') resume();
     else if (d.action === 'finish') finish(false);
     else if (d.action === 'retry') start(run.mode === 'expedition' ? expeditionId(run.sector) : run.mode);
@@ -196,14 +199,63 @@ export function createSession() {
     else if (d.action === 'close') closeDialog();
     else if (b.id === 'pause') pause();
   }
+  function unlock(e) {
+    if (e.isTrusted && !document.hidden && !contextLost) audio.unlock();
+  }
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (status !== 'pause' || e.code === 'Escape') unlock(e);
+    },
+    true,
+  );
+  document.addEventListener(
+    'pointerup',
+    (e) => {
+      if (status === 'game' || status === 'menu') unlock(e);
+    },
+    true,
+  );
+  document.addEventListener('visibilitychange', () => audio.block(document.hidden || contextLost));
+  window.addEventListener('pagehide', () => {
+    pause();
+    audio.block(true);
+  });
+  window.addEventListener('pageshow', () => audio.block(document.hidden || contextLost));
+  document.addEventListener('input', (e) => {
+    const key = e.target.dataset.volume;
+    if (status !== 'menu' || !Object.hasOwn(profile.volume, key)) return;
+    profile.volume[key] = Number(e.target.value);
+    e.target.nextElementSibling.textContent = e.target.value + '%';
+    unlock(e);
+    audio.sync();
+  });
   document.addEventListener('change', (e) => {
+    if (status === 'menu' && Object.hasOwn(profile.volume, e.target.dataset.volume)) {
+      persist();
+      audio.play('rollover2', 0.4, 1, 0, true);
+    }
     if (!contextLost && status === 'menu' && e.target.id === 'hqUnit') menu.handleHQ('unit', e.target.value);
   });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (contextLost || !b || b.disabled) return;
     try {
+      unlock(e);
       handleButton(b);
+      if (b.dataset.sound) unlock(e);
+      if (status === 'menu' && !b.dataset.page) {
+        const id = b.dataset.hq;
+        const cue =
+          id === 'work' || id === 'learn'
+            ? 'powerUp2'
+            : b.dataset.equip || id === 'apply'
+              ? 'metalLatch'
+              : b.dataset.select !== undefined
+                ? 'rollover2'
+                : 'switch5';
+        audio.play(cue, 0.29, 1, 0, true);
+      }
     } catch (err) {
       console.error(err);
       toast('Ошибка: ' + err.message);
@@ -216,6 +268,7 @@ export function createSession() {
   }
   function setContextLost(lost) {
     contextLost = lost;
+    audio.block(lost || document.hidden);
     for (const id of ['menu', 'hud', 'overlay']) $(id).toggleAttribute('inert', lost);
     clearTimeout(restoreTimer);
     last = null;
@@ -246,9 +299,10 @@ export function createSession() {
   }
 
   function simulate(dt) {
-    const oldFire = run.fire;
+    const before = run.core;
     step(run, dt, controls.consume());
-    if (run.fire > oldFire) beep(run.mod.id === 'nova' ? 260 : 520, 0.075);
+    if (before > 30 && run.core <= 30) toast('Реактор · низкий заряд');
+    audio.tick();
     if (run.notice) {
       toast(run.notice);
       run.notice = '';
