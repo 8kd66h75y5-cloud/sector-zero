@@ -302,6 +302,32 @@ class Hotfix(unittest.TestCase):
         self.ev("document.querySelector('[data-start=mission]').click()")
         self.assertEqual(self.ev("app.status"), "game")
 
+    def test_underground(self):
+        self.ev("""()=>{app.home();app.start('tunnels')}""")
+        self.assertEqual(self.ev('app.status'),'menu')
+        self.ev("""()=>{profile.progress.chapter07=3;app.menu.go('play')}""")
+        self.page.locator('[data-start=tunnels]').tap()
+        self.assertEqual(self.ev("""async()=>{
+            const {panel}=await import('./src/game/underground.js');
+            tick(100);run.x=panel.x;run.z=panel.z;tick(180);
+            const {spawnEnemy}=await import('./src/game/arrivals.js');
+            spawnEnemy(run);spawnEnemy(run);tick(240);
+            return [run.sector,run.stage,...run.enemies.map(e=>e.kind)];
+        }"""),['12',1,'phantom','rift'])
+        self.assertEqual(self.ev("""async()=>{
+            const {lab,node}=await import('./src/game/underground.js');
+            const {spawnEnemy}=await import('./src/game/arrivals.js');
+            profile.progress.chapter12=2;
+            app.start('transmitter');tick(300);
+            run.x=lab.x;run.z=lab.z;tick(380);tick(460);
+            const scanning=run.labRange>0 && run.labRange<42;
+            app.start('depth');tick(500);
+            run.x=node.x;run.z=node.z;spawnEnemy(run);tick(580);tick(660);
+            return [scanning,run.stage,run.enemies[0].kind];
+        }"""),[True,1,'resonator'])
+        self.page.reload()
+        self.bind_modules()
+
     def test_chapter07(self):
         old=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:
