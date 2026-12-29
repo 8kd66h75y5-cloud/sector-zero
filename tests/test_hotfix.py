@@ -328,6 +328,33 @@ class Hotfix(unittest.TestCase):
             self.page.reload()
             self.bind_modules()
 
+    def test_map_expeditions(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""()=>{app.home();for(const n of ['07','12','19','03','00'])profile.progress['chapter'+n]=0;
+                app.start('expedition-12')}""")
+            self.assertEqual(self.ev('app.status'),'menu')
+            previous='07'
+            for sector in ['12','19','03','00']:
+                self.ev("s=>{app.home();profile.progress['chapter'+s]=3;app.menu.go('play')}",previous)
+                self.page.locator('[data-start="expedition-'+sector+'"]').tap()
+                self.assertEqual(self.ev("""async()=>{
+                    const {routes}=await import('./src/game/expedition.js');
+                    const route=routes[run.sector];tick(100);
+                    for(const [i,p] of [route.terminal,route.sites[0],{x:0,z:5}].entries()){
+                        run.x=p.x;run.z=p.z;tick(200+i*100);
+                    }
+                    return [app.status,profile.history[0].sector,run.surveyed];
+                }"""),['result',sector,1])
+                self.assertIn('Экспедиция '+sector,self.page.locator('#overlay').text_content())
+                self.page.locator('[data-action=retry]').tap()
+                self.assertEqual(self.ev('[run.sector,run.surveyed,run.stage]'),[sector,0,0])
+                previous=sector
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_expedition(self):
         old=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:

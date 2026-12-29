@@ -1,3 +1,4 @@
+import { expeditionSector } from './expedition.js';
 import { finishChallenge } from '../progression/challenges.js';
 import { selectMap } from './physics.js';
 
@@ -6,7 +7,8 @@ import { completeProgress } from './support.js';
 import { operators, modules, perks } from './data.js';
 export function makeRun(mode = 'mission', oi = 0, mi = 0) {
   const free = freeSector(mode);
-  const sector = free ?? mission(mode)?.sector ?? '07';
+  const expedition = expeditionSector(mode);
+  const sector = expedition ?? free ?? mission(mode)?.sector ?? '07';
   selectMap(sector);
   let op = operators[oi] || operators[0];
   return {
@@ -15,7 +17,7 @@ export function makeRun(mode = 'mission', oi = 0, mi = 0) {
     stage: 0,
     fields: [],
     nextId: 0,
-    mode,
+    mode: expedition ? 'expedition' : mode,
     op,
     mod: modules[mi] || modules[0],
     x: 0,

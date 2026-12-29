@@ -208,7 +208,7 @@ function valid(p, old = false) {
 }
 
 export function readProfile(storage, preview = false) {
-  const key = ['09exp', '09trial'].includes(preview)
+  const key = ['09exp', '09trial', '09maps'].includes(preview)
     ? KEY + '-preview-' + preview
     : preview === '0900'
       ? KEY + '-preview-0900'
@@ -242,9 +242,10 @@ export function readProfile(storage, preview = false) {
     raw = store.getItem(key) ?? null;
     const seed =
       preview && raw === null
-        ? ((preview === '09trial' ? store.getItem(KEY + '-preview-09exp') : null) ??
-          (['09exp', '09trial'].includes(preview) ? store.getItem(KEY + '-preview-0900') : null) ??
-          (['09trial', '09exp', '0900'].includes(preview)
+        ? ((preview === '09maps' ? store.getItem(KEY + '-preview-09trial') : null) ??
+          (['09maps', '09trial'].includes(preview) ? store.getItem(KEY + '-preview-09exp') : null) ??
+          (['09maps', '09exp', '09trial'].includes(preview) ? store.getItem(KEY + '-preview-0900') : null) ??
+          (['09maps', '09trial', '09exp', '0900'].includes(preview)
             ? ['0903', '0919', '0912', '09']
                 .map((id) => store.getItem(KEY + '-preview-' + id))
                 .find((v) => v != null)

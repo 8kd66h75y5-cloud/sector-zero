@@ -1,4 +1,4 @@
-import { destination } from '../game/expedition.js';
+import { destination, routes } from '../game/expedition.js';
 import { extent, gates, obstacles, sites } from '../game/sector.js';
 import { blocked } from '../game/physics.js';
 
@@ -214,7 +214,9 @@ export function industrialYard(THREE, yard, { B, batch, building, random, flush 
   return details;
 }
 
-export function createSignals(THREE, yard, { mesh, mat, box }) {
+export function createSignals(THREE, parent, { mesh, mat, box }) {
+  const yard = new THREE.Group();
+  parent.add(yard);
   const caches = sites.map((site) => {
     const g = new THREE.Group();
     g.position.set(site.x, 0, site.z);
@@ -237,8 +239,14 @@ export function createSignals(THREE, yard, { mesh, mat, box }) {
   }
   const warning = box(yard, 0, 4, 0, 1, 0.28, 1, mat('#ff723d', 0, 0.35, true), 0, false);
   return (r) => {
-    for (let i = 0; i < caches.length; i++) caches[i].visible = !(r.surveyed & (1 << i));
     const expedition = r.mode === 'expedition';
+    yard.visible = r.sector === '07' || expedition;
+    if (!yard.visible) return;
+    const points = routes[r.sector].sites;
+    for (let i = 0; i < caches.length; i++) {
+      caches[i].visible = !(r.surveyed & (1 << i));
+      caches[i].position.set(points[i].x, 0, points[i].z);
+    }
     terminal.visible =
       (expedition && (!r.stage || !!r.surveyed)) || r.mode === 'signal' || (r.mode === 'power' && !r.reserve);
     if (terminal.visible) {

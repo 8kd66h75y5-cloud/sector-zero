@@ -89,7 +89,7 @@ export function complex(THREE, scene, { box, mesh, mat, geos }) {
     group.visible = r?.sector === '12';
     if (!group.visible) return;
     lights.visible = r.mode !== 'tunnels' || r.stage > 0;
-    const target = r.free ? null : target12(r);
+    const target = r.free || r.mode === 'expedition' ? null : target12(r);
     for (const { p, g, face, icon } of stations) {
       g.visible = p === target || (r.mode === 'depth' && r.stage > 0 && terminals.includes(p));
       face.material = p === target ? amber : blue;

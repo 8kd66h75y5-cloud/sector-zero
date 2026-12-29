@@ -1,3 +1,4 @@
+import { expeditionId, routes as expeditionRoutes } from './game/expedition.js';
 import { chooseEnding, endings } from './game/nexus.js';
 import { mission, available } from './game/campaign.js';
 import { clamp } from './math.js';
@@ -82,8 +83,8 @@ export function createSession() {
     updateHUD(run);
     if (mission(mode)) run.notice = '';
     toast(
-      mode === 'expedition'
-        ? 'Найди терминал · квадрат на карте'
+      run.mode === 'expedition'
+        ? expeditionRoutes[run.sector].terminal.name + ' · квадрат на карте'
         : (mission(mode)?.goal ?? 'СТАНЦИЯ АКТИВНА'),
     );
     beep(540, 0.2);
@@ -98,8 +99,10 @@ export function createSession() {
       ]);
     else if (run.mode === 'expedition')
       dialog(
-        'Экспедиция · 07',
-        '<p>Посети терминал и собери хотя бы один тайник. Вернись к метке штаба у реактора. При досрочном выходе груз и награды не сохраняются.</p>',
+        'Экспедиция · ' + run.sector,
+        '<p>Посети ориентир «' +
+          expeditionRoutes[run.sector].terminal.name +
+          '» и собери хотя бы один тайник. Вернись к метке штаба на старте. При досрочном выходе груз и награды не сохраняются.</p>',
         [
           ['resume', 'Продолжить', true],
           ['finish', 'Выйти без груза'],
@@ -188,7 +191,7 @@ export function createSession() {
       toast('ВОЛНА ' + run.wave);
     } else if (d.action === 'resume') resume();
     else if (d.action === 'finish') finish(false);
-    else if (d.action === 'retry') start(run.mode);
+    else if (d.action === 'retry') start(run.mode === 'expedition' ? expeditionId(run.sector) : run.mode);
     else if (d.action === 'home') home();
     else if (d.action === 'close') closeDialog();
     else if (b.id === 'pause') pause();

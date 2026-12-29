@@ -1,4 +1,4 @@
-import { destination } from './expedition.js';
+import { destination, expeditionSector } from './expedition.js';
 import { finale, routes, advance00, endings } from './nexus.js';
 import { observatory, target03, advance03 } from './observatory.js';
 import { forest, target19, advance19 } from './forest.js';
@@ -39,7 +39,8 @@ chapters.forEach(({ missions, sector, reward }, number) =>
 );
 export const mission = (mode) => all.get(mode);
 export function available(p, mode) {
-  if (mode === 'expedition') return true;
+  const sector = expeditionSector(mode);
+  if (sector) return available(p, chapters.find((c) => c.sector === sector).missions[0].id);
   if (freeSector(mode)) return p.progress.chapter00 === 3;
   const m = mission(mode);
   if (!m) return false;
