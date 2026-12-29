@@ -1,3 +1,4 @@
+import { createAtmosphere, weatherBudget } from './atmosphere.js';
 import { createNexus } from './nexus.js';
 import { summit } from './observatory.js';
 import { woodland } from './forest.js';
@@ -16,7 +17,18 @@ import { createVisuals } from './visuals.js';
 
 export function makeEngine(
   THREE,
-  { host, getPreview, getQuality, getEffects = () => true, onLost, onRestored, overrides, appearance },
+  {
+    host,
+    getPreview,
+    getQuality,
+    getEffects = () => true,
+    getWeather = () => true,
+    getReduced = () => false,
+    onLost,
+    onRestored,
+    overrides,
+    appearance,
+  },
 ) {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -34,6 +46,7 @@ export function makeEngine(
   const { mesh, mat } = primitives;
   const { scene, hemi, sun, yard, hangar, dynamic, coreRing, ring2, coreLight, details, signals } =
     createWorld(THREE, renderer, primitives);
+  const atmosphere = createAtmosphere(THREE, { scene, hemi, sun, details });
   const crowd = overrides?.enemy ? null : createCrowd(THREE, dynamic, crowdLimit);
   const models = createVisuals(proceduralModels(THREE, primitives), overrides, appearance);
   const view = createCamera(THREE);
@@ -154,7 +167,8 @@ export function makeEngine(
     if (below) underground ??= complex(THREE, scene, primitives);
     underground?.(r);
     const game = !!r;
-    const effects = detail && !reducedMotion.matches && getEffects();
+    const reduced = reducedMotion.matches || getReduced();
+    const effects = detail && !reduced && getEffects();
     yard.visible = game && !below && !outside && !high && !central;
     hangar.visible = !game;
     dynamic.visible = game;
@@ -190,6 +204,7 @@ export function makeEngine(
       hemi.intensity = r.mode === 'tunnels' && !r.stage ? 0.65 : 2.55;
       sun.intensity = 1.35;
     }
+    atmosphere(r, weatherBudget(getQuality(), budget.level, getWeather(), reduced));
     if (!game) {
       const { op, mod, showMod, home, orbit, zoom, workshop, operatorLook, droneLook } = preview;
       frameTurntable(preview.turntable ?? null);

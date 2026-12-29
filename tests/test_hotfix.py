@@ -77,6 +77,46 @@ class Hotfix(unittest.TestCase):
         self.errors.clear()
         self.assertEqual(errors, [])
 
+    def test_atmosphere_clock_and_settings(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""()=>{profile.quality='auto';engine.quality();app.start('endless');
+                run.time=900;tick(100);app.pause()}""")
+            def scene():
+                return self.ev("""()=>{
+                    const renderer=engine.renderer,draw=renderer.render;
+                    let result;
+                    renderer.render=s=>{
+                        const rain=s.getObjectByName('sector07-rain');
+                        result=[s.background.getHexString(),s.fog.density,rain?.visible,
+                            rain?.geometry.drawRange.count,rain?.geometry.attributes.position.array[1],run.time];
+                    };
+                    try{engine.render(run,Date.now(),.016);return result}finally{renderer.render=draw}
+                }""")
+            night=scene()
+            self.assertTrue(night[2])
+            self.assertEqual(night[3],272)
+            self.ev("tick(40000)")
+            self.assertEqual(scene(),night)
+            self.ev("run.time=300")
+            self.assertNotEqual(scene()[0],night[0])
+            self.ev("app.home();app.menu.go('settings')")
+            self.page.locator('[data-weather]').tap()
+            self.ev("app.start('endless')")
+            self.assertFalse(scene()[2])
+            self.ev("app.home();app.menu.go('settings')")
+            self.page.locator('[data-weather]').tap()
+            self.page.locator('[data-reducedeffects]').tap()
+            self.ev("app.start('endless')")
+            self.assertFalse(scene()[2])
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev("[profile.weather,profile.reducedEffects]"),[True,True])
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_audio_lifecycle(self):
         old=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:

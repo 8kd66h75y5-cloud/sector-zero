@@ -209,7 +209,7 @@ function valid(p, old = false) {
 }
 
 export function readProfile(storage, preview = false) {
-  const key = ['09exp', '09trial', '09maps', '095audio'].includes(preview)
+  const key = ['09exp', '09trial', '09maps', '095audio', '095sky'].includes(preview)
     ? KEY + '-preview-' + preview
     : preview === '0900'
       ? KEY + '-preview-0900'
@@ -241,32 +241,25 @@ export function readProfile(storage, preview = false) {
   try {
     const store = storage ?? localStorage;
     raw = store.getItem(key) ?? null;
-    const seed =
-      preview && raw === null
-        ? ((preview === '095audio' ? store.getItem(KEY + '-preview-09maps') : null) ??
-          (['09maps', '095audio'].includes(preview) ? store.getItem(KEY + '-preview-09trial') : null) ??
-          (['095audio', '09maps', '09trial'].includes(preview)
-            ? store.getItem(KEY + '-preview-09exp')
-            : null) ??
-          (['095audio', '09maps', '09exp', '09trial'].includes(preview)
-            ? store.getItem(KEY + '-preview-0900')
-            : null) ??
-          (['095audio', '09maps', '09trial', '09exp', '0900'].includes(preview)
-            ? ['0903', '0919', '0912', '09']
-                .map((id) => store.getItem(KEY + '-preview-' + id))
-                .find((v) => v != null)
-            : preview === '0903'
-              ? ['0919', '0912', '09']
-                  .map((id) => store.getItem(KEY + '-preview-' + id))
-                  .find((v) => v != null)
-              : preview === '0919'
-                ? (store.getItem(KEY + '-preview-0912') ?? store.getItem(KEY + '-preview-09'))
-                : preview === '0912'
-                  ? store.getItem(KEY + '-preview-09')
-                  : null) ??
-          store.getItem(KEY) ??
-          null)
-        : raw;
+    // Copy the newest earlier test profile once. Never write into the source key.
+    let seed = raw;
+    if (preview && raw === null) {
+      const chain = [
+        '09',
+        '0912',
+        '0919',
+        '0903',
+        '0900',
+        '09exp',
+        '09trial',
+        '09maps',
+        '095audio',
+        '095sky',
+      ];
+      for (let i = chain.indexOf(preview) - 1; i >= 0 && seed === null; i--)
+        seed = store.getItem(KEY + '-preview-' + chain[i]) ?? null;
+      seed ??= store.getItem(KEY) ?? null;
+    }
     const saved = seed === null ? {} : JSON.parse(seed);
     if (!isRecord(saved)) throw Error('profile');
     legacy = saved.schemaVersion === undefined;
@@ -295,6 +288,8 @@ export function readProfile(storage, preview = false) {
         };
     }
     if (!valid(profile, previous)) throw Error('schema');
+    profile.weather = profile.weather !== false;
+    profile.reducedEffects = profile.reducedEffects === true;
     profile.volume = levels(profile.volume);
     profile.campaign = campaignState(profile);
     // Keep an isolated copy even if the first preview visit ends without a game.
@@ -311,6 +306,8 @@ export function readProfile(storage, preview = false) {
     blocked = true;
     profile = addProgress(migrate({}));
     profile.volume = levels();
+    profile.weather = true;
+    profile.reducedEffects = false;
   }
   profile.operator = operators.findIndex((x) => x.id === profile.operatorId);
   profile.module = modules.findIndex((x) => x.id === profile.moduleId);
