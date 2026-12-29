@@ -1,4 +1,5 @@
 import { branches, technologies, recipes, resourceNames } from '../progression/technology.js';
+import { prize } from '../progression/challenges.js';
 import { wallet, quote, execute } from '../progression/workshop.js';
 import { parts, slots, rankOf, build, partEffect, checkLoadout } from '../progression/catalog.js';
 
@@ -128,7 +129,7 @@ export function createWorkshop(p, button) {
     return `<section class="panel techTree">${columns}</section>
   <aside class="panel workDetail"><div class="kicker">${branches[t.branch]} · ${p.technologies.length}/15</div>
   <h3>${t.name}</h3>
-  ${t.previous && !p.technologies.includes(t.previous) ? button('tech', t.previous, 'Требуется · ' + technologies.find(x => x.id === t.previous).name) : ''}<p>${t.description}</p>
+  ${t.previous && !p.technologies.includes(t.previous) ? button('tech', t.previous, 'Требуется · ' + technologies.find((x) => x.id === t.previous).name) : ''}<p>${t.description}</p>
   ${t.blueprint ? '<p>' + effects(t.blueprint, 0) + '</p>' : ''}
   ${known ? '<p class="learned">✓ Изучено</p>' : costLine(p, { cost: t.cost }) + command(q)}
   ${known && t.blueprint ? button('recipe', t.blueprint, 'В мастерскую') : ''}
@@ -166,7 +167,7 @@ export function createWorkshop(p, button) {
   <aside class="panel workDetail">
   <div class="toolTitle"><h3>${parts[id].name} ${item ? '+' + rank : ''}</h3>
   ${item ? button('lock', id, item.locked ? 'Снять замок' : 'Закрепить') : ''}</div>
-  ${item ? `<div class="upgradeSteps" aria-label="Ранг ${rank} из 3">${[1,2,3].map(n => `<span class="${rank >= n ? 'filled' : ''}">+${n}</span>`).join('')}</div>` : ''}
+  ${item ? `<div class="upgradeSteps" aria-label="Ранг ${rank} из 3">${[1, 2, 3].map((n) => `<span class="${rank >= n ? 'filled' : ''}">+${n}</span>`).join('')}</div>` : ''}
   <p>${target > rank ? 'После улучшения до +' + target + ' · ' : ''}${effects(id, target)}</p>
   ${price || q.refund ? '<div class="kicker">' + (q.refund ? 'Возврат · без CR' : 'Затраты / в наличии') + '</div>' : ''}
   ${costLine(p, { ...q, cost: price })}
@@ -212,8 +213,13 @@ export function createWorkshop(p, button) {
       pending = q;
       return false;
     }
+    const trial =
+      q.action === 'craft' && p.progress.challenges?.active === 'craft'
+        ? prize(p.progress.challenges.craft)
+        : null;
     const ok = execute(p, q);
-    if (ok && q.action === 'craft') notice = 'Деталь в инвентаре';
+    if (ok && q.action === 'craft')
+      notice = 'Деталь в инвентаре' + (trial ? ' · Испытание пройдено · +' + trial.label : '');
     return ok;
   }
   return { body, handle, choose, clear };

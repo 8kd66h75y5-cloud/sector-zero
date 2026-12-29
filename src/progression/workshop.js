@@ -1,3 +1,4 @@
+import { award } from './challenges.js';
 import { technologies, recipes, resources } from './technology.js';
 import { addPart, ownsPart } from './catalog.js';
 
@@ -86,5 +87,6 @@ export function execute(p, request, confirmed = false) {
   }
   if (['craft', 'upgrade', 'recycle'].includes(action)) next.workshop[action]++;
   Object.assign(p, next);
+  if (action === 'craft') award(p, 'craft');
   return true;
 }
