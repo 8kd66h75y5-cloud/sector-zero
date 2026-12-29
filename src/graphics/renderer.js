@@ -178,7 +178,10 @@ export function makeEngine(
     hemi.intensity = game ? 2.05 : preview.workshop ? 3.25 : 1.6;
     sun.intensity = game || preview.workshop ? 3.1 : 2.1;
 
-    atmosphere(r, weatherBudget(getQuality(), budget.level, getWeather(), reduced));
+    atmosphere(
+      r,
+      weatherBudget(getQuality(), budget.level, getWeather(), reduced, effects ? r?.fx.length : 0),
+    );
     if (!game) {
       const { op, mod, showMod, home, orbit, zoom, workshop, operatorLook, droneLook } = preview;
       frameTurntable(preview.turntable ?? null);

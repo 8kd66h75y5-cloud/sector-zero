@@ -86,10 +86,12 @@ class Hotfix(unittest.TestCase):
           const renderer=engine.renderer, draw=renderer.render;
           const ids=new Set(), counts={};
           let row;
-          profile.quality='auto';profile.effects=true;profile.reducedEffects=false;engine.quality();
+          profile.quality='auto';profile.effects=true;profile.weather=true;profile.reducedEffects=false;engine.quality();
           renderer.render=scene=>{
             row=['ring','facet','box'].map(shape=>{
               const m=scene.getObjectByName('signals-'+shape);
+              if(shape==='ring' && run.fx.length===32 && !profile.reducedEffects)
+                counts.rain=scene.getObjectByName('sector07-rain').geometry.drawRange.count/2;
               ids.add(m.id);
               if(m.visible!==(m.count>0)||!m.instanceMatrix.array.every(Number.isFinite))throw Error(shape);
               return m.count;
@@ -119,6 +121,7 @@ class Hotfix(unittest.TestCase):
             return counts;
           }finally{renderer.render=draw}
         }""")
+        self.assertEqual(result.pop('rain'),20)
         self.assertEqual(result.pop('ids'),3)
         self.assertEqual(result.pop('full'),[32,128,0])
         self.assertEqual(result.pop('reduced'),[32,0,0])
