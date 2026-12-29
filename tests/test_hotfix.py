@@ -302,6 +302,35 @@ class Hotfix(unittest.TestCase):
         self.ev("document.querySelector('[data-start=mission]').click()")
         self.assertEqual(self.ev("app.status"), "game")
 
+    def test_expedition(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("app.home();app.menu.go('play')")
+            before=self.ev('profile.materials.circuits')
+            self.page.locator('[data-action=brief]').tap()
+            self.page.locator('[data-action=deploy]').tap()
+            self.assertEqual(self.ev('run.mode'),'expedition')
+            self.ev("""async()=>{
+                const {sites}=await import('./src/game/sector.js');
+                tick(100);run.z=-16;tick(180);
+                run.x=sites[1].x;run.z=sites[1].z;tick(260);tick(340);app.pause()
+            }""")
+            self.assertEqual(self.ev('[run.stage,run.surveyed,profile.materials.circuits]'),[1,2,before])
+            self.page.locator('[data-action=resume]').tap()
+            self.ev('run.x=0;run.z=5;tick(420);tick(500)')
+            self.assertEqual(self.ev('[app.status,profile.materials.circuits]'),['result',before+4])
+            self.page.locator('[data-action=retry]').tap()
+            self.assertEqual(self.ev('run.surveyed'),0)
+            self.ev("tick(600);run.x=23;run.z=-17;tick(700);app.pause()")
+            self.page.locator('[data-action=finish]').tap()
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev('[profile.materials.circuits,...profile.history.slice(0,2).map(h=>h.win)]'),[before+4,False,True])
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_nexus_endings(self):
         old=self.ev("localStorage.getItem('sector-zero-reborn')")
         try:

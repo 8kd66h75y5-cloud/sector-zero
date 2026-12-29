@@ -1,3 +1,4 @@
+import { destination } from '../game/expedition.js';
 import { extent, gates, obstacles, sites } from '../game/sector.js';
 import { blocked } from '../game/physics.js';
 
@@ -237,9 +238,11 @@ export function createSignals(THREE, yard, { mesh, mat, box }) {
   const warning = box(yard, 0, 4, 0, 1, 0.28, 1, mat('#ff723d', 0, 0.35, true), 0, false);
   return (r) => {
     for (let i = 0; i < caches.length; i++) caches[i].visible = !(r.surveyed & (1 << i));
-    terminal.visible = r.mode === 'signal' || (r.mode === 'power' && !r.reserve);
+    const expedition = r.mode === 'expedition';
+    terminal.visible =
+      (expedition && (!r.stage || !!r.surveyed)) || r.mode === 'signal' || (r.mode === 'power' && !r.reserve);
     if (terminal.visible) {
-      const site = sites[r.mode === 'signal' ? 0 : 1];
+      const site = expedition ? destination(r) : sites[r.mode === 'signal' ? 0 : 1];
       terminal.position.set(site.x, 0, site.z);
     }
     warning.visible = !!r.incoming;

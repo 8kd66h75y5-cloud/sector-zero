@@ -1,4 +1,6 @@
 import { endings } from '../game/nexus.js';
+import { sites } from '../game/sector.js';
+import { contents } from '../game/expedition.js';
 import { chapters, mission, available } from '../game/campaign.js';
 import { skills, mutations } from '../progression/evolution.js';
 import { createHQ, inHQ } from './progression.js';
@@ -46,6 +48,10 @@ export function createMenu(profile) {
     );
   }
   function historyRow(row) {
+    if (row.mode === 'expedition') {
+      const loot = row.bonus?.collected;
+      return `<div class="history"><b>Экспедиция 07 · ${row.win ? 'Возвращение' : 'Прервана'}</b><br>${Number(row.time)} сек. · +${Number(row.reward)} CR · +${Number(row.xp)} XP<br>Металлолом ${Number(loot?.scrap ?? 0)} · Схемы ${Number(loot?.circuits ?? 0)} · Полимер ${Number(loot?.polymer ?? 0)}</div>`;
+    }
     const op = operators.find((x) => x.id === row.operator?.id);
     const drone = profile.droneIds.find((x) => x === row.drone?.id);
     const bonus = row.bonus?.first ? ' · Полевой' : row.bonus?.scrap ? ' · +10 металлолома' : '';
@@ -94,6 +100,7 @@ export function createMenu(profile) {
         (profile.progress.chapter00 === 3
           ? `<div class="panel mode"><div class="eyebrow">Свободное исследование</div>${chapters.map((c) => `<button data-start="free-${c.sector}">${c.sector} · ${c.title}</button>`).join('')}</div>`
           : '') +
+        `<div class="panel mode" data-no="07"><div class="eyebrow">ЭКСПЕДИЦИЯ · 07</div><h3>ПРОМЫШЛЕННЫЙ СЕКТОР</h3><p>Без волн и таймера. Посети терминал, собери хотя бы один тайник и вернись в штаб за грузом, 60 CR и 100 XP.</p><details><summary>Четыре тайника</summary>${sites.map((site, i) => `<p>${site.name} · ${contents(i)}</p>`).join('')}</details><button data-action="brief">Инструктаж</button><button class="primary" data-start="expedition">Начать экспедицию ↗</button></div>` +
         '<div class="panel mode" data-no="01"><div class="eyebrow">ОСНОВНАЯ МИССИЯ</div><h3>ПОСЛЕДНИЙ РЕАКТОР</h3><p>Пять волн. Защити станцию, собирай энергию и выбирай улучшения между волнами.</p><button class="primary" data-start="mission">НАЧАТЬ ОПЕРАЦИЮ ↗</button></div><div class="panel mode" data-no="∞"><div class="eyebrow">ВЫЖИВАНИЕ</div><h3>БЕСКОНЕЧНЫЙ СЕКТОР</h3><p>Неограниченные волны, новые аномалии и развитие снаряжения в каждом заходе.</p><button class="primary" data-start="endless">НАЧАТЬ ВЫЖИВАНИЕ ↗</button></div></div>';
     }
     if (page === 'gear') {
