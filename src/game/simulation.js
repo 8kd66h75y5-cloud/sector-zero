@@ -1,3 +1,4 @@
+import { localFields } from './observatory.js';
 import { shields } from './forest.js';
 import { selectMap } from './physics.js';
 import { fields } from './underground.js';
@@ -14,13 +15,14 @@ export function step(r, dt, input, random = Math.random) {
   dt = clamp(dt, 0, 0.08);
   selectMap(r.sector);
   r.time += dt;
+  if (r.sector === '03') localFields(r);
   if (r.sector === '19') shields(r, dt);
   if (r.sector === '12') fields(r, dt);
   r.fire = Math.max(0, r.fire - dt);
   r.boost = Math.max(0, r.boost - dt);
   r.boostWait = Math.max(0, r.boostWait - dt);
   r.hurt = Math.max(0, r.hurt - dt);
-  r.energy = Math.min(r.maxenergy, r.energy + dt * (r.stats?.regen ?? 19) * r.regen);
+  r.energy = Math.min(r.maxenergy, r.energy + dt * (r.stats?.regen ?? 19) * r.regen * (r.pulsing ? 0.5 : 1));
   if (input.boost && r.boostWait <= 0 && r.energy >= 22 && (!r.stats || r.stamina >= r.stats.staminaCost)) {
     if (r.stats) r.stamina -= r.stats.staminaCost;
     r.boost = 0.28;

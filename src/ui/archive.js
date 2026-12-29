@@ -1,16 +1,21 @@
 import { researchNotes } from '../game/forest.js';
 import { notes as recordings } from '../game/underground.js';
 const sector = (id) =>
-  ['crystal', 'conductor', 'crystal_keeper'].includes(id)
-    ? '19'
-    : ['rift', 'phantom', 'resonator'].includes(id)
-      ? '12'
-      : '07';
+  ['pulsar', 'frost', 'orbital_resonance'].includes(id)
+    ? '03'
+    : ['crystal', 'conductor', 'crystal_keeper'].includes(id)
+      ? '19'
+      : ['rift', 'phantom', 'resonator'].includes(id)
+        ? '12'
+        : '07';
 import { archiveCount } from '../progression/rewards.js';
 import { variants } from '../game/data.js';
 
 // The legacy boss remains a separate entry.
 const records = {
+  pulsar: ['Пульсар', 'В пульсирующем круге восстановление энергии замедлено вдвое.'],
+  frost: ['Мороз', 'В ледяном поле скорость движения снижается на четверть.'],
+  orbital_resonance: ['Орбитальный резонанс', 'Расшифруй код купола и останови хранителя обсерватории.'],
   crystal: ['Кристалл', 'Четыре секунды из десяти поле вдвое снижает урон.'],
   conductor: [
     'Проводник',
@@ -64,7 +69,7 @@ export function archive(profile, selected, button) {
       : '<p>Запись закрыта · подобрать ячейку</p>');
   return {
     key: unlocked ? active : null,
-    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}${researchNotes(
+    left: `<div class="kicker">Архив · ${archiveCount(profile)} / ${ids.length + 2}</div>${list}${notes}${profile.progress.chapter03 === 3 ? '<p>Источник расположен в SECTOR ZERO. Проект не исчез: он продолжает работать.</p>' : ''}${researchNotes(
       profile.progress.chapter19,
     )
       .map((note) => '<p>' + note + '</p>')

@@ -48,11 +48,13 @@ export function updateHUD(run) {
   $('energybar').style.width = (100 * r.energy) / r.maxenergy + '%';
   $('flash').style.opacity = r.hurt > 0 ? 0.8 : 0;
   const hint =
-    r.sector === '19'
-      ? 'Квадрат — цель · Кольцо — защита'
-      : r.sector === '12'
-        ? 'Квадрат — цель · Круг — поле Разлома'
-        : 'Бирюзовый — тайник · Оранжевый — угроза';
+    r.sector === '03'
+      ? 'Квадрат — цель · Круг — поле'
+      : r.sector === '19'
+        ? 'Квадрат — цель · Кольцо — защита'
+        : r.sector === '12'
+          ? 'Квадрат — цель · Круг — поле Разлома'
+          : 'Бирюзовый — тайник · Оранжевый — угроза';
   if ($('hint').textContent !== hint) $('hint').textContent = hint;
   $('hint').classList.toggle('hidden', r.time > 9);
   let c = $('minimap').getContext('2d');
@@ -112,6 +114,20 @@ export function updateHUD(run) {
       c.arc(px(f.x), pz(f.z), 3 * scale, 0, TAU);
       c.stroke();
     }
+  } else if (r.sector === '03') {
+    $('wave').textContent = r.mode === 'zero' ? '◆ ▲ ● · ' + r.stage + '/3' : 'Сектор 03 · ' + r.stage + '/3';
+    if (!target) $('phase').textContent = 'Орбитальный резонанс';
+    if (r.chilled || r.pulsing)
+      $('goal').textContent = [r.chilled ? 'Скорость −25%' : '', r.pulsing ? 'Заряд −50%' : '']
+        .filter(Boolean)
+        .join(' · ');
+    for (const e of r.enemies)
+      if (e.radius) {
+        c.strokeStyle = e.kind === 'frost' ? '#adc9d6' : '#d9bd78';
+        c.beginPath();
+        c.arc(px(e.x), pz(e.z), e.radius * scale, 0, TAU);
+        c.stroke();
+      }
   } else if (r.sector === '19') {
     if (!target) $('phase').textContent = 'Останови Хранителя';
     $('wave').textContent = r.mode === 'circuit' ? 'Контуры ' + r.stage + '/3' : 'Сектор 19';

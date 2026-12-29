@@ -146,6 +146,9 @@ export const modules = [
   },
 ];
 export const variants = {
+  pulsar: { hp: 5, speed: 1.75, scale: 1, color: '#d9bd78', value: 5 },
+  frost: { hp: 7, speed: 1.4, scale: 1.12, color: '#adc9d6', value: 6 },
+  orbital_resonance: { hp: 30, speed: 1, scale: 1.52, color: '#abdfff', value: 25 },
   crystal: { hp: 6, speed: 1.55, scale: 1.08, color: '#d4a955', value: 6 },
   conductor: { hp: 5, speed: 1.7, scale: 1, color: '#bc9165', value: 5 },
   crystal_keeper: { hp: 28, speed: 1, scale: 1.55, color: '#adb672', value: 24 },

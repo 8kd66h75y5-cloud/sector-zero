@@ -302,6 +302,29 @@ class Hotfix(unittest.TestCase):
         self.ev("document.querySelector('[data-start=mission]').click()")
         self.assertEqual(self.ev("app.status"), "game")
 
+    def test_observatory(self):
+        try:
+            self.ev("app.home();app.start('above')")
+            self.assertEqual(self.ev('app.status'),'menu')
+            self.ev("profile.progress.chapter07=3;profile.progress.chapter12=3;profile.progress.chapter19=3;app.menu.go('play')")
+            self.page.locator('[data-start=above]').tap()
+            self.assertEqual(self.ev("""async()=>{
+                const {routes}=await import('./src/game/observatory.js');
+                const {spawnEnemy}=await import('./src/game/arrivals.js');
+                tick(100);Object.assign(run,routes.above[0]);
+                spawnEnemy(run);spawnEnemy(run);tick(180);tick(240);
+                return [run.sector,run.stage,...run.enemies.map(e=>e.kind)];
+            }"""),['03',1,'pulsar','frost'])
+            self.assertEqual(self.ev("""async()=>{
+                const {spawnEnemy}=await import('./src/game/arrivals.js');
+                profile.progress.chapter03=2;app.start('zero');tick(300);
+                spawnEnemy(run);tick(380);
+                return run.enemies[0].kind;
+            }"""),'orbital_resonance')
+        finally:
+            self.page.reload()
+            self.bind_modules()
+
     def test_forest(self):
         try:
             self.ev("app.home();app.start('horizon')")

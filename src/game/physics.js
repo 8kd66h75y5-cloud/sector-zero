@@ -1,3 +1,4 @@
+import { buildings } from './observatory.js';
 import { structures } from './forest.js';
 import { walls } from './underground.js';
 import { extent, obstacles as surface, reactorRadius } from './sector.js';
@@ -8,7 +9,7 @@ const size = 7,
 const index = (v) => Math.min(count - 1, Math.floor((v + extent) / size));
 let buckets;
 export function selectMap(sector) {
-  const next = sector === '19' ? structures : sector === '12' ? walls : surface;
+  const next = sector === '03' ? buildings : sector === '19' ? structures : sector === '12' ? walls : surface;
   if (buckets && obstacles === next) return;
   obstacles = next;
   buckets = Array.from({ length: count * count }, () => []);
@@ -84,7 +85,12 @@ export function movePlayer(r, dt, input) {
     dx = Math.sin(r.face);
     dz = Math.cos(r.face);
   }
-  let speed = (r.stats?.speed ?? r.op.speed) * r.speed * (r.abilitySpeed ?? 1) * (r.boost > 0 ? 2.45 : 1),
+  let speed =
+      (r.stats?.speed ?? r.op.speed) *
+      r.speed *
+      (r.abilitySpeed ?? 1) *
+      (r.chilled ? 0.75 : 1) *
+      (r.boost > 0 ? 2.45 : 1),
     mix = 1 - Math.exp(-dt * 18);
   r.vx += (dx * speed - r.vx) * mix;
   r.vz += (dz * speed - r.vz) * mix;
