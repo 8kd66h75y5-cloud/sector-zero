@@ -218,7 +218,14 @@ export function createMenu(profile) {
         <section><div class="eyebrow">Изображение и звук</div>
           <div class="setting">Графика<button data-quality="1">${names[profile.quality]}</button></div>
           <p>Авто подстраивает разрешение, тени и детализацию под частоту кадров. Эко снижает нагрузку.</p>
-          ${toggle('sound', 'Звук')}${toggle('effects', 'Анимация деталей')}
+          ${toggle('effects', 'Анимация деталей')}
+          ${toggle('sound', 'Звук')}
+          ${Object.entries({ master: 'Общий', music: 'Музыка', ambience: 'Окружение', sfx: 'Эффекты' })
+            .map(
+              ([key, title]) =>
+                `<label class="volume">${title}<input type="range" min="0" max="100" step="1" value="${profile.volume[key]}" data-volume="${key}" aria-label="${title}"><output>${profile.volume[key]}%</output></label>`,
+            )
+            .join('')}
         </section>
         <section><div class="eyebrow">Управление</div>
           <h3>На телефоне</h3><p>Левый стик — движение. Проведи справа для поворота камеры. Удерживай «Импульс» рядом с заражёнными.</p>

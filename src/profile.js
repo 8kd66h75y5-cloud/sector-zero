@@ -1,3 +1,4 @@
+import { levels } from './audio.js';
 import { validChallenges } from './progression/challenges.js';
 import { campaignState } from './game/campaign.js';
 import { endings } from './game/nexus.js';
@@ -208,7 +209,7 @@ function valid(p, old = false) {
 }
 
 export function readProfile(storage, preview = false) {
-  const key = ['09exp', '09trial', '09maps'].includes(preview)
+  const key = ['09exp', '09trial', '09maps', '095audio'].includes(preview)
     ? KEY + '-preview-' + preview
     : preview === '0900'
       ? KEY + '-preview-0900'
@@ -242,10 +243,15 @@ export function readProfile(storage, preview = false) {
     raw = store.getItem(key) ?? null;
     const seed =
       preview && raw === null
-        ? ((preview === '09maps' ? store.getItem(KEY + '-preview-09trial') : null) ??
-          (['09maps', '09trial'].includes(preview) ? store.getItem(KEY + '-preview-09exp') : null) ??
-          (['09maps', '09exp', '09trial'].includes(preview) ? store.getItem(KEY + '-preview-0900') : null) ??
-          (['09maps', '09trial', '09exp', '0900'].includes(preview)
+        ? ((preview === '095audio' ? store.getItem(KEY + '-preview-09maps') : null) ??
+          (['09maps', '095audio'].includes(preview) ? store.getItem(KEY + '-preview-09trial') : null) ??
+          (['095audio', '09maps', '09trial'].includes(preview)
+            ? store.getItem(KEY + '-preview-09exp')
+            : null) ??
+          (['095audio', '09maps', '09exp', '09trial'].includes(preview)
+            ? store.getItem(KEY + '-preview-0900')
+            : null) ??
+          (['095audio', '09maps', '09trial', '09exp', '0900'].includes(preview)
             ? ['0903', '0919', '0912', '09']
                 .map((id) => store.getItem(KEY + '-preview-' + id))
                 .find((v) => v != null)
@@ -289,6 +295,7 @@ export function readProfile(storage, preview = false) {
         };
     }
     if (!valid(profile, previous)) throw Error('schema');
+    profile.volume = levels(profile.volume);
     profile.campaign = campaignState(profile);
     // Keep an isolated copy even if the first preview visit ends without a game.
     if (preview && raw === null) {
@@ -303,6 +310,7 @@ export function readProfile(storage, preview = false) {
   } catch {
     blocked = true;
     profile = addProgress(migrate({}));
+    profile.volume = levels();
   }
   profile.operator = operators.findIndex((x) => x.id === profile.operatorId);
   profile.module = modules.findIndex((x) => x.id === profile.moduleId);

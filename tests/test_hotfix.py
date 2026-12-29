@@ -77,6 +77,50 @@ class Hotfix(unittest.TestCase):
         self.errors.clear()
         self.assertEqual(errors, [])
 
+    def test_audio_lifecycle(self):
+        old=self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""()=>{app.home();profile.sound=true;app.menu.go('settings');
+                window.starts=[];window.mixers=new Set();window.buses=[];
+                const C=window.AudioContext||window.webkitAudioContext;
+                const create=C.prototype.createGain;
+                C.prototype.createGain=function(){
+                    mixers.add(this);
+                    const g=create.call(this);if(buses.length<4)buses.push(g);return g;
+                };
+                const start=AudioBufferSourceNode.prototype.start;
+                AudioBufferSourceNode.prototype.start=function(...args){
+                    starts.push([this.loop,this.buffer.duration]);
+                    return start.apply(this,args);
+                };
+            }""")
+            self.assertEqual(self.ev('mixers.size'),0)
+            self.page.locator('[data-volume=music]').tap()
+            self.page.wait_for_function('starts.some(([loop,d])=>loop&&d>40)',polling=80,timeout=15000)
+            self.ev("""()=>{const el=document.querySelector('[data-volume=music]');
+                el.value=18;el.dispatchEvent(new Event('input',{bubbles:true}));
+                el.dispatchEvent(new Event('change',{bubbles:true}));
+                app.start('mission');tick(100);
+            }""")
+            self.page.wait_for_function('starts.filter(s=>s[0]).length===3',polling=80,timeout=12000)
+            self.assertEqual(self.ev("mixers.size"),1)
+            self.page.wait_for_function("Math.abs(buses[1].gain.value-.18)<.01",polling=50,timeout=5000)
+            self.ev("app.pause()")
+            self.page.wait_for_function("[...mixers][0].state==='suspended'",polling=50,timeout=5000)
+            self.page.locator('[data-action=resume]').tap()
+            self.page.wait_for_function("[...mixers][0].state==='running'",polling=50,timeout=5000)
+            self.assertEqual(self.ev('starts.filter(s=>s[0]).length'),3)
+            self.ev("app.home();app.menu.go('settings')")
+            self.page.locator('[data-sound]').tap()
+            self.page.wait_for_function("[...mixers][0].state==='suspended'",polling=50,timeout=5000)
+            self.page.reload()
+            self.bind_modules()
+            self.assertEqual(self.ev("[profile.volume.music,profile.sound]"),[18,False])
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
+
     def test_existing_self_test(self):
         self.assertTrue(self.ev("selfTest()"))
 
