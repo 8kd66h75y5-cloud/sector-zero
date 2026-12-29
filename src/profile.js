@@ -105,6 +105,7 @@ function valid(p, old = false) {
   if (!counter(p.progress?.fieldRewards) || !Array.isArray(p.inventory)) return false;
   const remainder = p.progress.metalRemainder ?? 0;
   if (!counter(remainder) || remainder >= 100) return false;
+  if (!counter(p.progress.supportClaims ?? 0) || !counter(p.progress.resources ?? 0)) return false;
   const ledger = p.progress.ledger;
   if (
     !validLedger(ledger) ||
@@ -217,6 +218,19 @@ export function readProfile(storage, preview = false) {
     profile = legacy ? migrate(saved) : previous ? withWorkshop(saved) : saved;
     upgrading = !Object.hasOwn(profile.progress, 'ledger');
     if (upgrading) addProgress(profile);
+    for (const [kind, ids] of Object.entries({
+      operator: ['phoenix', 'sentinel'],
+      drone: ['medic', 'harvester'],
+    })) {
+      for (const id of ids)
+        profile.units[kind][id] ??= {
+          xp: 0,
+          loadout: {},
+          mutationRank: 0,
+          mutationPath: null,
+          unlockedSkillIds: [],
+        };
+    }
     if (!valid(profile, previous)) throw Error('schema');
     // Keep an isolated copy even if the first preview visit ends without a game.
     if (preview && raw === null) {

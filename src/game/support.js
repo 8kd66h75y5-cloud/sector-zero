@@ -73,13 +73,17 @@ function activate(r) {
   const s = r.stats,
     id = r.op.id;
   if (r.abilityWait > 0 || r.energy < s.abilityCost) return;
-  if (id === 'chimera') {
+  if (id === 'phoenix') {
+    if (r.energy >= r.maxenergy) return;
+    r.energy = Math.min(r.maxenergy + s.abilityCost, r.energy + s.abilityCost + 42 * s.abilityEffect);
+  } else if (id === 'chimera') {
     if (r.hp >= r.maxhp) return;
     r.hp = Math.min(r.maxhp, r.hp + 32 * s.abilityEffect);
   } else if (id === 'warden') {
-    if (r.core >= 100) return;
+    r.abilityTime = s.abilityDuration;
+    r.droneWait = 0;
+    if (r.core < 100) r.repaired = true;
     r.core = Math.min(100, r.core + 18 * s.abilityEffect * r.droneStats.repair);
-    r.repaired = true;
   } else if (id === 'spectre') {
     r.boost = 0.42 * s.abilityEffect;
   } else r.abilityTime = s.abilityDuration;
@@ -103,22 +107,48 @@ export function updateSupport(r, dt, ability) {
     r.damageScale *= 1 - s.abilityDefense * s.abilityEffect;
   const scan =
     active && (id === 'echo' || id === 'nomad') ? (s.abilityRadius * s.abilityEffect * s.vision) / 100 : 0;
-  const scout = r.droneLook.id === 'scout';
+  if (active && id === 'sentinel' && r.core < 100) {
+    r.core = Math.min(100, r.core + dt * 5 * s.abilityEffect * d.repair);
+    r.repaired = true;
+  }
+  const type = r.droneLook.id,
+    scout = type === 'scout',
+    medic = type === 'medic',
+    harvest = type === 'harvester';
+  const sync = active && id === 'warden' ? 1 + 0.4 * s.abilityEffect : 1;
+  const power = d.support * sync;
   r.droneWait = Math.max(0, r.droneWait - dt);
   r.droneTime = Math.max(0, r.droneTime - dt);
-  const drain = (Math.hypot(r.vx, r.vz) > 0.1 ? d.flightCost : 0) + (r.hurt > 0 ? 1200 / d.defense : 0);
+  const drain =
+    (Math.hypot(r.vx, r.vz) > 0.1 ? d.flightCost : 0) + (r.hurt > 0 ? 1200 / (d.defense * d.stability) : 0);
   r.battery = Math.min(d.energy, Math.max(0, r.battery + dt * (d.autonomy * 0.055 - drain)));
   const radius = (((d.radius * d.vision) / 100) * s.vision) / 100;
   if (!r.droneWait && r.battery >= d.droneCost) {
     r.droneWait = 0.25;
-    if (scout || r.enemies.some((e) => dist(r, e) < radius)) {
+    const needed = medic
+      ? r.hp < r.maxhp || r.core < 100
+      : harvest
+        ? r.cells.some((c) => dist(r, c) < radius * d.search * power)
+        : scout || r.enemies.some((e) => dist(r, e) < radius);
+    if (needed) {
       r.battery -= d.droneCost;
       r.droneTime = (3 * d.autonomy * d.energy * d.classEffect) / 10000;
       r.droneWait = 80000 / (d.speed * d.maneuver);
     }
   }
-  if (!scout && r.droneTime > 0) r.damageScale *= 1 - Math.min(0.6, (d.defense * d.support) / 450);
-  r.scan = Math.max(scan, scout && r.droneTime > 0 ? radius * d.search * d.support : 0);
+  if (r.droneTime > 0) {
+    if (type === 'bastion') r.damageScale *= 1 - Math.min(0.6, (d.defense * power) / 450);
+    if (medic) {
+      const amount = dt * 4 * d.repair * power;
+      r.hp = Math.min(r.maxhp, r.hp + amount);
+      if (r.core < 100) r.repaired = true;
+      r.core = Math.min(100, r.core + amount);
+    }
+    if (d.shield > 1) r.damageScale /= d.shield;
+    if (d.slow > 1) for (const e of r.enemies) if (dist(r, e) < radius) e.slow = Math.max(e.slow, d.slow - 1);
+  }
+  r.link = sync;
+  r.scan = Math.max(scan, (scout || harvest) && r.droneTime > 0 ? radius * d.search * power : 0);
   r.searchRadius = radius * d.search;
 }
 
@@ -127,7 +157,10 @@ export function attract(r, cell, dt) {
   const range = dist(r, cell);
   if (range < 1.6 || range > r.scan || travelFraction(cell, r, 0.12) < 1) return;
   const d = r.droneStats;
-  const f = Math.min(1, (dt * 0.022 * d.speed * d.support * (d.defense / 90) * (d.cargo / 75)) / range);
+  const f = Math.min(
+    1,
+    (dt * (r.link ?? 1) * 0.022 * d.speed * d.support * (d.defense / 90) * (d.cargo / 75)) / range,
+  );
   cell.x += (r.x - cell.x) * f;
   cell.z += (r.z - cell.z) * f;
 }
