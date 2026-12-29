@@ -146,6 +146,9 @@ export const modules = [
   },
 ];
 export const variants = {
+  crystal: { hp: 6, speed: 1.55, scale: 1.08, color: '#d4a955', value: 6 },
+  conductor: { hp: 5, speed: 1.7, scale: 1, color: '#bc9165', value: 5 },
+  crystal_keeper: { hp: 28, speed: 1, scale: 1.55, color: '#adb672', value: 24 },
   phantom: { hp: 4, speed: 1.75, scale: 1, color: '#9bbac2', value: 4 },
   rift: { hp: 6, speed: 1.35, scale: 1.1, color: '#8874b1', value: 6 },
   resonator: { hp: 24, speed: 1, scale: 1.5, color: '#70d5ff', value: 22 },

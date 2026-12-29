@@ -1,3 +1,4 @@
+import { shields } from './forest.js';
 import { selectMap } from './physics.js';
 import { fields } from './underground.js';
 import { advanceStory } from './campaign.js';
@@ -13,6 +14,7 @@ export function step(r, dt, input, random = Math.random) {
   dt = clamp(dt, 0, 0.08);
   selectMap(r.sector);
   r.time += dt;
+  if (r.sector === '19') shields(r, dt);
   if (r.sector === '12') fields(r, dt);
   r.fire = Math.max(0, r.fire - dt);
   r.boost = Math.max(0, r.boost - dt);
@@ -33,7 +35,7 @@ export function step(r, dt, input, random = Math.random) {
   if (input.fire) usePulse(r);
   stepBolts(r, dt);
   for (const e of r.enemies) stepEnemy(r, e, dt);
-  for (let i = 0; r.sector !== '12' && i < sites.length; i++) {
+  for (let i = 0; r.sector === '07' && i < sites.length; i++) {
     const site = sites[i];
     if (r.surveyed & (1 << i) || dist(r, site) >= 1.55) continue;
     r.surveyed |= 1 << i;
