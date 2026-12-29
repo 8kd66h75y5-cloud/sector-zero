@@ -1094,24 +1094,30 @@ class Hotfix(unittest.TestCase):
         self.assertAlmostEqual(self.ev("run.time"), before + 1/60)
 
     def test_gear_preview_and_profile_persistence(self):
-        self.ev("""() => {
-            app.home();
-            document.querySelector('[data-page=gear]').click();
-            document.querySelector('[data-select="3"]').click();tick(100);
-            document.querySelector('[data-equip]').click();
-            document.querySelector('[data-tab=module]').click();
-            document.querySelector('[data-select="2"]').click();tick(120);
-            document.querySelector('[data-equip]').click();
-            app.menu.go('play');
-            document.querySelector('[data-start=mission]').click();tick(150);
-        }""")
-        self.assertEqual(self.ev("[run.op.id,run.mod.id,run.maxenergy]"),["nomad","frost",125])
-        self.assertEqual(self.ev("""async () => {
-            const {readProfile}=await import('./src/profile.js');
-            const loaded=readProfile();
-            return [loaded.operator,loaded.module];
-        }"""),[3,2])
-        self.ev("() => {profile.operator=profile.module=0;profile.operatorId='vanguard';profile.moduleId='ion'}")
+        # Later map tests reload the app. Restore persisted equipment as well as the live profile.
+        old = self.ev("localStorage.getItem('sector-zero-reborn')")
+        try:
+            self.ev("""() => {
+                app.home();
+                document.querySelector('[data-page=gear]').click();
+                document.querySelector('[data-select="3"]').click();tick(100);
+                document.querySelector('[data-equip]').click();
+                document.querySelector('[data-tab=module]').click();
+                document.querySelector('[data-select="2"]').click();tick(120);
+                document.querySelector('[data-equip]').click();
+                app.menu.go('play');
+                document.querySelector('[data-start=mission]').click();tick(150);
+            }""")
+            self.assertEqual(self.ev("[run.op.id,run.mod.id,run.maxenergy]"),["nomad","frost",125])
+            self.assertEqual(self.ev("""async () => {
+                const {readProfile}=await import('./src/profile.js');
+                const loaded=readProfile();
+                return [loaded.operator,loaded.module];
+            }"""),[3,2])
+        finally:
+            self.ev("v=>v===null?localStorage.removeItem('sector-zero-reborn'):localStorage.setItem('sector-zero-reborn',v)",old)
+            self.page.reload()
+            self.bind_modules()
 
     def test_click_settings_profile_and_close(self):
         self.ev("""() => {
