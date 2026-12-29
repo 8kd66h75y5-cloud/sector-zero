@@ -209,7 +209,7 @@ function valid(p, old = false) {
 }
 
 export function readProfile(storage, preview = false) {
-  const key = ['09exp', '09trial', '09maps', '095audio', '095sky', '095world'].includes(preview)
+  const key = ['09exp', '09trial', '09maps', '095audio', '095sky', '095world', '095vfx'].includes(preview)
     ? KEY + '-preview-' + preview
     : preview === '0900'
       ? KEY + '-preview-0900'
@@ -256,6 +256,7 @@ export function readProfile(storage, preview = false) {
         '095audio',
         '095sky',
         '095world',
+        '095vfx',
       ];
       for (let i = chain.indexOf(preview) - 1; i >= 0 && seed === null; i--)
         seed = store.getItem(KEY + '-preview-' + chain[i]) ?? null;

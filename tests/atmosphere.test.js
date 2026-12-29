@@ -51,3 +51,16 @@ test('outdoor campaign lighting is mission-specific while indoor light tracks te
   assert.equal(localLight({ sector: '00', mode: 'dawn', stage: 3 }), 1);
   assert.equal(localLight({ sector: '00', mode: 'dawn', stage: 0 }), 0);
 });
+
+test('weather shares the cosmetic budget with up to 32 simultaneous impacts', () => {
+  for (let hits = 0; hits <= 32; hits++) {
+    for (const [mode, cap] of [
+      ['auto', 180],
+      ['ultra', 350],
+    ]) {
+      const drops = weatherBudget(mode, 2, true, false, hits);
+      assert.ok(drops >= 0 && drops + hits * 5 <= cap);
+    }
+  }
+  assert.equal(weatherBudget('auto', 2, true, false, 8), 136);
+});

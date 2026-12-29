@@ -8,7 +8,7 @@ import { crowdLimit } from '../game/arrivals.js';
 import { createBudget, graphics } from './quality.js';
 import { travelFraction } from '../game/physics.js';
 import { variants } from '../game/data.js';
-import { TAU } from '../math.js';
+import { createSignals } from './signals.js';
 import { createCamera } from './camera.js';
 import { createWorld } from './world.js';
 import { createPrimitives } from './primitives.js';
@@ -89,8 +89,8 @@ export function makeEngine(
     menuModKey = '';
   const enemyMeshes = new Map(),
     cellMeshes = new Map(),
-    boltMeshes = new Map(),
-    fxMeshes = new Map();
+    boltMeshes = new Map();
+  const drawSignals = createSignals(THREE, dynamic, primitives.geos);
   function removeAll(m) {
     for (const o of m.values()) remove(o);
     m.clear();
@@ -100,7 +100,6 @@ export function makeEngine(
     removeAll(enemyMeshes);
     removeAll(cellMeshes);
     removeAll(boltMeshes);
-    removeAll(fxMeshes);
     if (hero) remove(hero);
     if (drone) remove(drone);
     hero = drone = null;
@@ -179,7 +178,10 @@ export function makeEngine(
     hemi.intensity = game ? 2.05 : preview.workshop ? 3.25 : 1.6;
     sun.intensity = game || preview.workshop ? 3.1 : 2.1;
 
-    atmosphere(r, weatherBudget(getQuality(), budget.level, getWeather(), reduced));
+    atmosphere(
+      r,
+      weatherBudget(getQuality(), budget.level, getWeather(), reduced, effects ? r?.fx.length : 0),
+    );
     if (!game) {
       const { op, mod, showMod, home, orbit, zoom, workshop, operatorLook, droneLook } = preview;
       frameTurntable(preview.turntable ?? null);
@@ -323,36 +325,7 @@ export function makeEngine(
           o.rotation.y = Math.atan2(b.dx, b.dz);
         },
       );
-      syncMap(
-        fxMeshes,
-        r.fx,
-        (f) => {
-          let g = new THREE.Group();
-          let ring = mesh(g, 'ring', 0, 0, 0, 0.6, 0.6, 0.6, mat(f.color, 0, 0.5, true));
-          ring.rotation.x = Math.PI / 2;
-          for (let i = 0; i < 4; i++) {
-            let a = (i * TAU) / 4;
-            mesh(
-              g,
-              'sphere',
-              Math.sin(a) * 0.3,
-              0.09,
-              Math.cos(a) * 0.3,
-              0.06,
-              0.06,
-              0.06,
-              mat(f.color, 0, 0.6, true),
-            );
-          }
-          return g;
-        },
-        (o, f) => {
-          let a = 1 - f.life / f.max;
-          o.position.set(f.x, f.y, f.z);
-          o.scale.setScalar(0.25 + a * 1.7);
-          o.rotation.y = t * 2;
-        },
-      );
+      drawSignals(r, drone.position, effects);
       coreRing.rotation.z = t * 0.65;
       ring2.scale.setScalar(2.5 + Math.sin(t * 2) * 0.08);
       coreLight.intensity = 1.5 + (2 * r.core) / 100;

@@ -13,9 +13,12 @@ const missionPhase = {
 export function lightPhase(r) {
   return missionPhase[r.mode] ?? (r.time % 1200) / 300;
 }
-export function weatherBudget(mode, tier, weather, reduced) {
+export function weatherBudget(mode, tier, weather, reduced, hits = 0) {
   if (!weather || reduced || mode === 'low') return 0;
-  return mode === 'ultra' ? 240 : [0, 64, 136][tier];
+  // Reserve one ring and up to four shards per impact before filling the weather buffer.
+  const ultra = mode === 'ultra';
+  const remaining = Math.max(0, (ultra ? 350 : 180) - 5 * hits);
+  return Math.min(remaining, ultra ? 240 : [0, 64, 136][tier]);
 }
 const palette = [
   // sky, haze, sun, skylight, direct, diffuse, density, lamp pool
